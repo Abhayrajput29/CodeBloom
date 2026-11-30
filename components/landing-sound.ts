@@ -76,7 +76,9 @@ class SoundEngine {
   }
 
   public playStoryTransition(chapterIndex: number) {
-    if (!this.enabled) return;
+    // Chapter changes are driven by an IntersectionObserver during scrolling.
+    // Do not create an AudioContext from that passive callback; it can block a frame.
+    if (!this.enabled || !this.ctx) return;
 
     const motifs: ReadonlyArray<ReadonlyArray<{ frequency: number; delay: number; waveform: OscillatorType }>> = [
       [

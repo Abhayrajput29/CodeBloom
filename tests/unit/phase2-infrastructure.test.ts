@@ -36,19 +36,19 @@ describe("Phase 2: Production Infrastructure & Persistence Cutover", () => {
       expect(mockCollection.createIndex).toHaveBeenCalled();
     });
 
-    it("seeds production defaults when projects collection is empty", async () => {
+    it("never seeds fake default projects even when projects collection is empty", async () => {
       const mockCollection = {
         countDocuments: vi.fn().mockResolvedValue(0),
-        insertMany: vi.fn().mockResolvedValue({ insertedCount: 6 }),
+        insertMany: vi.fn(),
       };
       const mockDb = {
         collection: vi.fn().mockReturnValue(mockCollection),
       } as unknown as Db;
 
       const result = await seedProductionDefaults(mockDb);
-      expect(result.seeded).toBe(true);
-      expect(result.projectsCount).toBeGreaterThan(0);
-      expect(mockCollection.insertMany).toHaveBeenCalled();
+      expect(result.seeded).toBe(false);
+      expect(result.projectsCount).toBe(0);
+      expect(mockCollection.insertMany).not.toHaveBeenCalled();
     });
 
     it("skips seeding if projects already exist", async () => {

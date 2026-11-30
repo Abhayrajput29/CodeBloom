@@ -12,6 +12,15 @@ const validMedia = {
 describe("Phase 4 project media and update validation", () => {
   it("accepts owner-scoped image paths and clear alt text", () => {
     expect(projectMediaInputSchema.safeParse(validMedia).success).toBe(true);
+    expect(
+      projectMediaInputSchema.safeParse({
+        media: [{
+          storagePath: "11111111-1111-4111-8111-111111111111/github_12345678/33333333-3333-4333-8333-333333333333.png",
+          altText: "OAuth user screenshot",
+          position: 0,
+        }],
+      }).success
+    ).toBe(true);
   });
 
   it("rejects unsafe paths, duplicate positions, and missing alt text", () => {

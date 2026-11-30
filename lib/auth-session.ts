@@ -9,6 +9,7 @@ export interface SessionPayload {
   sub: string;
   email: string;
   username: string;
+  v?: number;
   iat: number;
   exp: number;
 }
@@ -32,12 +33,18 @@ function base64UrlDecode(str: string): string {
   return Buffer.from(str, "base64url").toString("utf8");
 }
 
-export async function createSessionToken(user: { id: string; email: string; username: string }): Promise<string> {
+export async function createSessionToken(user: {
+  id: string;
+  email: string;
+  username: string;
+  v?: number;
+}): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     sub: user.id,
     email: user.email,
     username: user.username,
+    v: user.v ?? 0,
     iat: now,
     exp: now + SESSION_DURATION_SECONDS,
   };

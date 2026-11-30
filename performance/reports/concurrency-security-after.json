@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2026-11-29T13:16:52.762Z",
+  "concurrency": {
+    "duplicateVotePrevention": {
+      "sent": 50,
+      "accepted2xx": 50,
+      "rateLimited429": 0,
+      "dbVoteDocsForUser": 1,
+      "passed": true
+    },
+    "concurrentDistinctVotesIntegrity": {
+      "requests": 80,
+      "okCount": 80,
+      "expectedScore": 40,
+      "dbScore": 40,
+      "apiReportedScore": 40,
+      "passed": true
+    },
+    "concurrentDmRacePrevention": {
+      "allSucceeded": true,
+      "dbConversationCount": 1,
+      "passed": true
+    },
+    "concurrentUsernameCollision": {
+      "statuses": [
+        409,
+        200
+      ],
+      "dbHolders": 1,
+      "passed": true
+    }
+  },
+  "security": {
+    "authBypass": {
+      "unauthFeedStatus": 401,
+      "unauthProfileStatus": 401,
+      "unauthSocialStatus": 401,
+      "unauthMsgStatus": 401,
+      "forgedJwtStatus": 401,
+      "passed": true
+    },
+    "demoBackdoorInProduction": {
+      "status": 401,
+      "note": "Disabled in production",
+      "vulnerable": false
+    },
+    "idorIsolation": {
+      "readOtherMessagesEmpty": true,
+      "writeOtherConvStatus": 403,
+      "sseOtherUserStatus": 403,
+      "readOtherDraftStatus": 404,
+      "deleteOtherDraftStatus": 404,
+      "passed": true
+    },
+    "csrfOriginCheck": {
+      "status": 403,
+      "passed": true
+    },
+    "injectionAndPayloadValidation": {
+      "nosqlLoginStatus": 400,
+      "nosqlSocialStatus": 400,
+      "magicByteSpoofMediaStatus": 400,
+      "passed": true
+    },
+    "rateLimitXForwardedForBypass": {
+      "attemptsWithSpoofedXff": 25,
+      "bypassedCount": 25,
+      "vulnerable": true,
+      "note": "VULNERABILITY: Attackers can spoof X-Forwarded-For to bypass IP rate limits"
+    },
+    "sessionRevocationAndAuthenticity": {
+      "secondLoginOk": true,
+      "containsFakeHardcodedSession": false,
+      "oldJwtStillAcceptedAfterRevoke": false,
+      "note": "Verified"
+    }
+  },
+  "failureRecovery": {
+    "duringOutageHealthStatus": 503,
+    "duringOutageHealthTimedOut": false,
+    "duringOutageHealthLatencyMs": 2508,
+    "duringOutageFeedStatus": 0,
+    "duringOutageFeedTimedOut": true,
+    "duringOutageFeedLatencyMs": 3505,
+    "recoveredHealthStatus": 200,
+    "recoveredDbConnected": true,
+    "recoveredFeedStatus": 200,
+    "passed": true,
+    "note": "FINDING: Hung waiting on socketTimeoutMS=20s instead of failing fast on DB stall"
+  }
+}

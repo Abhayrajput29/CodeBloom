@@ -1,6 +1,5 @@
-import type { Db, IndexSpecification, OptionalUnlessRequiredId, Document } from "mongodb";
+import type { Db, IndexSpecification } from "mongodb";
 import { getMongoDb, isMongoConfigured } from "./client";
-import { projects } from "@/lib/demo-data";
 
 export interface DatabaseIndexReport {
   collection: string;
@@ -21,6 +20,11 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
     // Users
     {
       collection: "users",
+      spec: { id: 1 },
+      options: { name: "idx_users_id" },
+    },
+    {
+      collection: "users",
       spec: { emailNormalized: 1 },
       options: { unique: true, name: "idx_users_email_unique" },
     },
@@ -30,6 +34,11 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
       options: { unique: true, name: "idx_users_username_unique" },
     },
     // Projects
+    {
+      collection: "projects",
+      spec: { id: 1 },
+      options: { name: "idx_projects_id" },
+    },
     {
       collection: "projects",
       spec: { slug: 1 },
@@ -42,8 +51,17 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
     },
     {
       collection: "projects",
-      spec: { status: 1, visibility: 1 },
-      options: { name: "idx_projects_status_visibility" },
+      spec: { status: 1, visibility: 1, createdAt: -1 },
+      options: { name: "idx_projects_feed_sort" },
+    },
+    {
+      collection: "projects",
+      spec: { ownerId: 1, repositoryUrl: 1 },
+      options: {
+        unique: true,
+        partialFilterExpression: { status: "published" },
+        name: "idx_projects_owner_repo_published_unique",
+      },
     },
     // Media
     {
@@ -70,8 +88,8 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
     },
     {
       collection: "project_votes",
-      spec: { projectId: 1 },
-      options: { name: "idx_votes_project" },
+      spec: { projectId: 1, value: 1 },
+      options: { name: "idx_votes_project_value" },
     },
     {
       collection: "project_comments",
@@ -84,9 +102,19 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
       options: { unique: true, name: "idx_bookmarks_user_project_unique" },
     },
     {
+      collection: "bookmarks",
+      spec: { userId: 1 },
+      options: { name: "idx_bookmarks_user" },
+    },
+    {
       collection: "creator_follows",
       spec: { followerId: 1, followedId: 1 },
       options: { unique: true, name: "idx_follows_pair_unique" },
+    },
+    {
+      collection: "creator_follows",
+      spec: { followerId: 1 },
+      options: { name: "idx_follows_follower" },
     },
     // Notifications
     {
@@ -107,13 +135,39 @@ export async function ensureDatabaseIndexes(database?: Db): Promise<DatabaseInde
     },
     {
       collection: "conversations",
+      spec: { id: 1 },
+      options: { unique: true, name: "idx_conversations_id_unique" },
+    },
+    {
+      collection: "conversations",
       spec: { participants: 1, lastMessageAt: -1 },
       options: { name: "idx_conversations_participants_date" },
     },
     {
       collection: "messages",
+      spec: { id: 1 },
+      options: { unique: true, name: "idx_messages_id_unique" },
+    },
+    {
+      collection: "messages",
       spec: { conversationId: 1, createdAt: 1 },
       options: { name: "idx_messages_conversation_date" },
+    },
+    {
+      collection: "user_preferences",
+      spec: { userId: 1 },
+      options: { unique: true, name: "idx_user_preferences_user_unique" },
+    },
+    // Real-time event log (cross-instance SSE sync with 5-minute TTL)
+    {
+      collection: "realtime_events",
+      spec: { channel: 1, createdAt: 1 },
+      options: { name: "idx_realtime_channel_created" },
+    },
+    {
+      collection: "realtime_events",
+      spec: { expiresAt: 1 },
+      options: { expireAfterSeconds: 0, name: "idx_realtime_expires_ttl" },
     },
   ];
 
@@ -148,29 +202,6 @@ export async function seedProductionDefaults(database?: Db): Promise<{ seeded: b
   const db = database || (await getMongoDb());
   const projectsCol = db.collection("projects");
   const count = await projectsCol.countDocuments();
-
-  if (count > 0) {
-    return { seeded: false, projectsCount: count };
-  }
-
-  const now = new Date().toISOString();
-  const seedDocs = projects.map((p, index) => ({
-    _id: `proj-seed-${index + 1}`,
-    id: `proj-seed-${index + 1}`,
-    ownerId: "system-seed-user",
-    slug: p.slug,
-    name: p.name,
-    tagline: p.tagline,
-    description: p.description,
-    repositoryUrl: p.repo.startsWith("http") ? p.repo : `https://${p.repo}`,
-    demoUrl: p.demo ? (p.demo.startsWith("http") ? p.demo : `https://${p.demo}`) : null,
-    tags: p.tags,
-    visibility: "public" as const,
-    status: "published" as const,
-    createdAt: now,
-    updatedAt: now,
-  }));
-
-  await projectsCol.insertMany(seedDocs as unknown as OptionalUnlessRequiredId<Document>[]);
-  return { seeded: true, projectsCount: seedDocs.length };
+  // Genuine production databases must never fabricate or seed demonstration projects.
+  return { seeded: false, projectsCount: count };
 }

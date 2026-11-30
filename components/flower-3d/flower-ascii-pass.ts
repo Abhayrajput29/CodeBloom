@@ -175,16 +175,12 @@ export class AsciiPostProcessor {
           float norm = smoothstep(0.03, 0.66, intensity);
           float density = pow(norm, 0.88) * clamp(sceneColor.a * 1.15, 0.0, 1.0);
 
-          // Multi-tap neighbor sampling for edge detection (petal boundaries & silhouettes)
+          // Cardinal neighbor taps preserve silhouette edges with fewer texture reads.
           vec2 cellStep = uCellSize / uResolution;
           vec4 cL  = texture2D(uSceneTexture, cellCenterUv - vec2(cellStep.x, 0.0));
           vec4 cR  = texture2D(uSceneTexture, cellCenterUv + vec2(cellStep.x, 0.0));
           vec4 cU  = texture2D(uSceneTexture, cellCenterUv + vec2(0.0, cellStep.y));
           vec4 cD  = texture2D(uSceneTexture, cellCenterUv - vec2(0.0, cellStep.y));
-          vec4 cLU = texture2D(uSceneTexture, cellCenterUv + vec2(-cellStep.x, cellStep.y));
-          vec4 cRU = texture2D(uSceneTexture, cellCenterUv + vec2(cellStep.x, cellStep.y));
-          vec4 cLD = texture2D(uSceneTexture, cellCenterUv - vec2(cellStep.x, -cellStep.y));
-          vec4 cRD = texture2D(uSceneTexture, cellCenterUv + vec2(cellStep.x, -cellStep.y));
 
           // 5-point intra-cell sampling to detect if any part of the cell intersects an ink outline:
           vec2 d = cellStep * 0.28;
@@ -198,7 +194,7 @@ export class AsciiPostProcessor {
                                           min(dot(s3.rgb, vec3(0.299, 0.587, 0.114)),
                                               dot(s4.rgb, vec3(0.299, 0.587, 0.114)))));
 
-          float minNeighborAlpha = min(min(min(cL.a, cR.a), min(cU.a, cD.a)), min(min(cLU.a, cRU.a), min(cLD.a, cRD.a)));
+          float minNeighborAlpha = min(min(cL.a, cR.a), min(cU.a, cD.a));
           bool isSilhouetteBorder = (sceneColor.a >= 0.25 && minNeighborAlpha < 0.18);
 
           // Internal edge: samples the dark navy ink outline painted on each petal (lum < 0.22)

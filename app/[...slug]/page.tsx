@@ -7,7 +7,7 @@ import { MessagesView } from "@/components/messages-view";
 import { SettingsView } from "@/components/settings-view";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { safeAuthDestination } from "@/lib/auth-destination";
-import { getPublicProfileByUsername } from "@/lib/profiles";
+import { getPublicProfileByUsername, getPublicProjectsByUsername } from "@/lib/profiles";
 import { createPublicPageMetadata } from "@/lib/seo";
 
 type PageProps = {
@@ -57,14 +57,14 @@ export default async function CatchAllPage({ params, searchParams }: PageProps) 
 
   if (section === "login" && slug.length === 1) {
     if (await getAuthenticatedUser()) redirect(next);
-    redirect(`/?auth=login${next !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : ""}`);
+    return <AuthPage mode="login" next={next} authError={single(search.auth_error) === "callback"} />;
   }
   if (section === "signup" && slug.length === 1) {
     if (await getAuthenticatedUser()) redirect(next);
-    redirect(`/?auth=signup${next !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : ""}`);
+    return <AuthPage mode="signup" next={next} />;
   }
   if (section === "forgot-password" && slug.length === 1) {
-    redirect(`/?auth=forgot${next !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : ""}`);
+    return <AuthPage mode="forgot" next={next} />;
   }
   if (section === "reset-password" && slug.length === 1) return <AuthPage mode="reset" next={next} />;
   if (section === "explore") {
@@ -72,7 +72,13 @@ export default async function CatchAllPage({ params, searchParams }: PageProps) 
     return <FeedView key={`explore-${initialQuery}`} mode="explore" initialQuery={initialQuery} />;
   }
   if (section === "projects" && value && slug.length === 2) return <ProjectDetail slug={value} />;
-  if (section === "u" && value && slug.length === 2) return <ProfileView handle={value} profile={await getPublicProfileByUsername(value)} />;
+  if (section === "u" && value && slug.length === 2) {
+    const [profile, liveProjects] = await Promise.all([
+      getPublicProfileByUsername(value),
+      getPublicProjectsByUsername(value),
+    ]);
+    return <ProfileView handle={value} profile={profile} liveProjects={liveProjects} />;
+  }
   if (section === "communities" && value && slug.length === 2) return <CommunitiesView slug={value} />;
   if (section === "communities" && slug.length === 1) return <CommunitiesView />;
 

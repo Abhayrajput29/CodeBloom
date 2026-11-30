@@ -26,6 +26,8 @@ The interface uses a system sans-serif stack to avoid runtime font downloads and
 
 Core project actions have accessible labels and feedback. Demo voting and browser-local bookmarks are clearly identified as preview interactions and are not treated as server records. Messaging preview copy states that pending requests do not grant ordinary conversation access; no live chat is exposed.
 
+The signed-in dashboard must never substitute fixture projects for live feed data. If the database is unavailable or a feed request fails, show an explicit error and let the user retry; sample projects remain in the clearly labelled guest Explore experience.
+
 ## Interaction and state principles
 
 Search, demo feed sorting, theme, and local preview bookmarks have visible behavior. Feed ordering over fixtures is a demonstrative client-side sort only; the explainable, recency-aware server ranking and Following feed remain in the planned community-feed phase. Form errors and sign-in failures use recovery-oriented messages without exposing raw provider errors in the interface. Success text distinguishes local preview data from a request submitted through a configured API.

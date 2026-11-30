@@ -18,13 +18,14 @@ vi.mock("next/link", async () => {
   const ReactModule = await vi.importActual<typeof import("react")>("react");
   return { default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => ReactModule.createElement("a", { href, ...props }, children) };
 });
-vi.mock("next/navigation", () => ({ useRouter: () => mocks.router }));
+vi.mock("next/navigation", () => ({ useRouter: () => mocks.router, usePathname: () => "/" }));
 vi.mock("@/components/auth-provider", () => ({ useAuth: () => ({ configured: true, refresh: mocks.refreshAuth }) }));
 vi.mock("@/components/theme-provider", () => ({ useTheme: () => ({ theme: "dark", toggleTheme: vi.fn() }) }));
 vi.mock("@/components/landing-sound", () => ({ sound: mocks.sound }));
 vi.mock("@/lib/supabase/browser", () => ({ createSupabaseBrowserClient: () => ({ auth: {
   signUp: mocks.signUp,
   signInWithPassword: mocks.signInWithPassword,
+  signInWithOAuth: vi.fn().mockResolvedValue({ data: {}, error: null }),
   resetPasswordForEmail: mocks.resetPasswordForEmail,
   updateUser: mocks.updateUser,
 } }) }));
@@ -75,13 +76,13 @@ describe("entry and first-run journey", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" }).every((link) => link.getAttribute("href") === "/login")).toBe(true);
   });
 
-  it("offers topic trails and clearly labels the landing showcase as preview content", () => {
+  it("offers topic trails and displays honest live database state without fake projects", () => {
     render(<LandingPage />);
     expect(screen.getByRole("heading", { name: "Follow your curiosity." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tools that smooth the work/ })).toHaveAttribute("href", "/explore?q=Developer%20tools");
-    expect(screen.getByText("Illustrative sample content, not live community totals.")).toBeInTheDocument();
+    expect(screen.getByText("Genuine published project and topic totals synced from MongoDB.")).toBeInTheDocument();
     expect(screen.getByText("Are the projects and activity on this page live?")).toBeInTheDocument();
-    expect(screen.getByText("Local preview only — nothing you enter here is sent or saved.")).toBeInTheDocument();
+    expect(screen.getByText("No published projects yet. Sign in to publish the first project in the garden.")).toBeInTheDocument();
     expect(screen.queryByText("developers registered")).not.toBeInTheDocument();
   });
 

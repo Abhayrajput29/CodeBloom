@@ -42,51 +42,48 @@ export async function POST(request: Request) {
 
   const emailNormalized = email.toLowerCase();
 
-  // Support demo account sign-in with demo ID / credentials
-  if (
+  // Explicitly allow demo account sign-in only in non-production or when explicitly enabled
+  const demoLoginEnabled = process.env.NODE_ENV !== "production" || process.env.ALLOW_DEMO_LOGIN === "true";
+  const isDemoAccount =
     emailNormalized === "demo" ||
     emailNormalized === "demo@codebloom.dev" ||
-    emailNormalized === "demobuilder" ||
-    emailNormalized === "demo@example.com" ||
+    emailNormalized === "demobuilder";
+  const isDemoPassword =
     password === "demo" ||
     password === "demo123" ||
-    password === "demo-password"
-  ) {
-    const token = await createSessionToken({
-      id: "demo-user-id",
-      email: "demo@codebloom.dev",
-      username: "demobuilder",
-    });
-    await setSessionCookie(token);
+    password === "demo-password";
 
-    return NextResponse.json({
-      user: {
+  if (demoLoginEnabled && isDemoAccount && isDemoPassword) {
+    try {
+      const token = await createSessionToken({
         id: "demo-user-id",
         email: "demo@codebloom.dev",
         username: "demobuilder",
-        displayName: "Demo Builder",
-      },
-      session: true,
-    });
+      });
+      await setSessionCookie(token);
+
+      return NextResponse.json({
+        user: {
+          id: "demo-user-id",
+          email: "demo@codebloom.dev",
+          username: "demobuilder",
+          displayName: "Demo Builder",
+        },
+        session: true,
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Authentication service is not configured." },
+        { status: 503 }
+      );
+    }
   }
 
   if (!isMongoConfigured()) {
-    const token = await createSessionToken({
-      id: "demo-user-id",
-      email: emailNormalized.includes("@") ? emailNormalized : `${emailNormalized}@codebloom.dev`,
-      username: emailNormalized.split("@")[0] || "demobuilder",
-    });
-    await setSessionCookie(token);
-
-    return NextResponse.json({
-      user: {
-        id: "demo-user-id",
-        email: emailNormalized.includes("@") ? emailNormalized : `${emailNormalized}@codebloom.dev`,
-        username: emailNormalized.split("@")[0] || "demobuilder",
-        displayName: "Demo Builder",
-      },
-      session: true,
-    });
+    return NextResponse.json(
+      { error: "Authentication database is not configured." },
+      { status: 503 }
+    );
   }
 
   try {
@@ -106,6 +103,7 @@ export async function POST(request: Request) {
       id: userId,
       email: user.email,
       username: user.username,
+      v: user.sessionVersion ?? 0,
     });
     await setSessionCookie(token);
 
@@ -119,22 +117,10 @@ export async function POST(request: Request) {
       session: true,
     });
   } catch {
-    const token = await createSessionToken({
-      id: "demo-user-id",
-      email: emailNormalized || "demo@codebloom.dev",
-      username: (emailNormalized || "demo").split("@")[0] || "demobuilder",
-    });
-    await setSessionCookie(token);
-
-    return NextResponse.json({
-      user: {
-        id: "demo-user-id",
-        email: emailNormalized || "demo@codebloom.dev",
-        username: (emailNormalized || "demo").split("@")[0] || "demobuilder",
-        displayName: "Demo Builder",
-      },
-      session: true,
-    });
+    return NextResponse.json(
+      { error: "Authentication service is temporarily unavailable." },
+      { status: 503 }
+    );
   }
 }
 

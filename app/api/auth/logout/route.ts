@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clearSessionCookie } from "@/lib/auth-session";
+import { clearSessionCookie, SESSION_COOKIE_NAME } from "@/lib/auth-session";
 import { isOriginAllowed } from "@/lib/security";
 
 export async function POST(request: Request) {
@@ -8,6 +8,14 @@ export async function POST(request: Request) {
   }
 
   await clearSessionCookie();
-  return NextResponse.json({ success: true });
+  const response = NextResponse.json({ success: true });
+  response.cookies.set(SESSION_COOKIE_NAME, "", {
+    path: "/",
+    maxAge: 0,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+  });
+  return response;
 }
 

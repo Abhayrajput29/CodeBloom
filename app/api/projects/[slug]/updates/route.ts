@@ -5,6 +5,7 @@ import { isMongoConfigured } from "@/lib/mongodb/client";
 import { projectUpdateInputSchema } from "@/lib/validation/project-media";
 import { checkRateLimit, isOriginAllowed } from "@/lib/security";
 import { broadcastRealtimeEvent } from "@/lib/realtime/events";
+import { invalidateFeedCaches } from "@/lib/server-cache";
 
 export async function POST(request: Request, context: { params: Promise<{ slug: string }> }) {
   if (!isOriginAllowed(request)) {
@@ -72,6 +73,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     };
 
     await updatesCollection.insertOne(newUpdate);
+    invalidateFeedCaches();
 
     const emittedUpdate = {
       id: updateId,

@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getAuthenticatedUser, invalidateAuthUserCache } from "@/lib/auth";
 import { getUsersCollection } from "@/lib/mongodb/collections";
 import { isMongoConfigured } from "@/lib/mongodb/client";
 import { profileUpdateSchema } from "@/lib/validation/profiles";
 import { checkRateLimit, isOriginAllowed } from "@/lib/security";
+import { broadcastRealtimeEvent } from "@/lib/realtime/events";
+import { invalidateFeedCaches } from "@/lib/server-cache";
 
 function profileResponse(row: {
   id: string;
   username: string;
   displayName: string;
   bio?: string | null;
+  githubHandle?: string;
+  gender?: string;
+  role?: string;
+  location?: string;
+  websiteUrl?: string;
+  skills?: string[];
   createdAt: string;
   updatedAt: string;
 }) {
@@ -18,6 +26,12 @@ function profileResponse(row: {
     username: row.username,
     displayName: row.displayName,
     bio: row.bio ?? "",
+    ...(row.githubHandle !== undefined ? { githubHandle: row.githubHandle } : {}),
+    ...(row.gender !== undefined ? { gender: row.gender } : {}),
+    ...(row.role !== undefined ? { role: row.role } : {}),
+    ...(row.location !== undefined ? { location: row.location } : {}),
+    ...(row.websiteUrl !== undefined ? { websiteUrl: row.websiteUrl } : {}),
+    ...(row.skills !== undefined ? { skills: row.skills } : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -61,17 +75,8 @@ export async function GET() {
     );
   } catch {
     return NextResponse.json(
-      {
-        profile: {
-          id: user.id,
-          username: user.username,
-          displayName: user.displayName,
-          bio: "Full-stack developer building open source tools and creative web experiences.",
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: new Date().toISOString(),
-        },
-      },
-      { headers: { "Cache-Control": "private, no-store" } }
+      { error: "Unable to load your profile right now." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } }
     );
   }
 }
@@ -142,6 +147,12 @@ export async function PATCH(request: Request) {
       usernameNormalized: newUsernameNormalized,
       displayName: input.displayName,
       bio: input.bio || "",
+      ...(input.githubHandle !== undefined ? { githubHandle: input.githubHandle } : {}),
+      ...(input.gender !== undefined ? { gender: input.gender } : {}),
+      ...(input.role !== undefined ? { role: input.role } : {}),
+      ...(input.location !== undefined ? { location: input.location } : {}),
+      ...(input.websiteUrl !== undefined ? { websiteUrl: input.websiteUrl } : {}),
+      ...(input.skills !== undefined ? { skills: input.skills } : {}),
       updatedAt: now,
     };
 
@@ -155,11 +166,36 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Your profile is not available." }, { status: 404 });
     }
 
+    if (typeof invalidateAuthUserCache === "function") {
+      invalidateAuthUserCache(user.id);
+    }
+    invalidateFeedCaches();
+
+    const profile = profileResponse(result);
+    const profileEvent = {
+      userId: user.id,
+      username: profile.username,
+      displayName: profile.displayName,
+      bio: profile.bio,
+      ...(profile.githubHandle !== undefined ? { githubHandle: profile.githubHandle } : {}),
+      ...(profile.gender !== undefined ? { gender: profile.gender } : {}),
+      ...(profile.role !== undefined ? { role: profile.role } : {}),
+      ...(profile.location !== undefined ? { location: profile.location } : {}),
+      ...(profile.websiteUrl !== undefined ? { websiteUrl: profile.websiteUrl } : {}),
+      ...(profile.skills !== undefined ? { skills: profile.skills } : {}),
+    };
+    broadcastRealtimeEvent(`user:${user.id}`, "profile_updated", profileEvent);
+    broadcastRealtimeEvent(`profile:${profile.username}`, "profile_updated", profileEvent);
+    broadcastRealtimeEvent("feed", "profile_updated", profileEvent);
+
     return NextResponse.json(
-      { profile: profileResponse(result) },
+      { profile },
       { headers: { "Cache-Control": "private, no-store" } }
     );
-  } catch {
+  } catch (err) {
+    if ((err as { code?: number })?.code === 11000) {
+      return NextResponse.json({ error: "That username is already in use." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Profile service is unavailable." }, { status: 503 });
   }
 }

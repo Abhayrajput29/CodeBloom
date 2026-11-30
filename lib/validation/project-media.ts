@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
-const storagePathPattern = new RegExp(`^${uuid}/${uuid}/${uuid}\\.(png|jpg|webp)$`, "i");
+const ownerSegment = "[a-z0-9][a-z0-9_-]{1,63}";
+const storagePathPattern = new RegExp(`^${uuid}/${ownerSegment}/${uuid}\\.(png|jpg|webp)$`, "i");
 
 export const projectMediaInputSchema = z.object({
   media: z.array(z.object({

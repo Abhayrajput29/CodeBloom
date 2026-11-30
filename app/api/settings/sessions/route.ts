@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
+import { createSessionToken, setSessionCookie } from "@/lib/auth-session";
 import { isOriginAllowed } from "@/lib/security";
-import { getUserSessions } from "@/lib/settings";
+import { getUserSessions, revokeOtherUserSessions } from "@/lib/settings";
 
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser();
@@ -28,7 +29,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    // Revoke other sessions
+    // Revoke all other active sessions server-side via sessionVersion bump & rotate current cookie
+    const nextVersion = await revokeOtherUserSessions(user.id);
+    if (nextVersion > 0) {
+      const freshToken = await createSessionToken({
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        v: nextVersion,
+      });
+      await setSessionCookie(freshToken);
+    }
     const sessions = getUserSessions(request).filter((s) => s.current);
     return NextResponse.json({
       message: "All other sessions have been signed out.",

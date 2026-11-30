@@ -10,6 +10,7 @@ const {
   getProjectsCollection,
   getProjectVotesCollection,
   getUsersCollection,
+  logError,
 } = vi.hoisted(() => ({
   getAuthenticatedUser: vi.fn(),
   isMongoConfigured: vi.fn(),
@@ -20,10 +21,12 @@ const {
   getProjectsCollection: vi.fn(),
   getProjectVotesCollection: vi.fn(),
   getUsersCollection: vi.fn(),
+  logError: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ getAuthenticatedUser }));
 vi.mock("@/lib/mongodb/client", () => ({ isMongoConfigured }));
+vi.mock("@/lib/observability", () => ({ logger: { error: logError } }));
 vi.mock("@/lib/mongodb/collections", () => ({
   getBookmarksCollection,
   getCreatorFollowsCollection,
@@ -86,6 +89,31 @@ describe("GET /api/feed", () => {
     getAuthenticatedUser.mockResolvedValue(null);
     const response = await GET(new Request("http://localhost/api/feed"));
     expect(response.status).toBe(401);
+  });
+
+  it("reports missing database configuration instead of returning sample projects", async () => {
+    isMongoConfigured.mockReturnValue(false);
+
+    const response = await GET(new Request("http://localhost/api/feed"));
+    const body = await response.json() as { error: string; projects?: unknown[] };
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(body).toEqual({ error: "Live project data is not configured on this server yet." });
+    expect(getProjectsCollection).not.toHaveBeenCalled();
+  });
+
+  it("logs feed query failures and returns an explicit error instead of sample projects", async () => {
+    const databaseError = new Error("database unavailable");
+    getProjectsCollection.mockRejectedValue(databaseError);
+
+    const response = await GET(new Request("http://localhost/api/feed"));
+    const body = await response.json() as { error: string; projects?: unknown[] };
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(body).toEqual({ error: "The live project feed could not be loaded. Please try again." });
+    expect(logError).toHaveBeenCalledWith("Failed to load the live dashboard feed.", databaseError, { mode: "For you" });
   });
 
   it("returns live public projects with aggregate counts and the viewer's state", async () => {

@@ -81,24 +81,27 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
 
       for (const item of media) {
         const mediaId = crypto.randomUUID();
-        if (item.data) {
-          const raw = item.data.replace(/^data:[^;]+;base64,/, "");
-          await uploadMediaFile(Buffer.from(raw, "base64"), item.storagePath, item.contentType).catch(() => {});
+        if (item.data && (process.env.R2_ACCOUNT_ID || process.env.AWS_S3_BUCKET)) {
+          const rawData = item.data.replace(/^data:[^;]+;base64,/, "");
+          await uploadMediaFile(Buffer.from(rawData, "base64"), item.storagePath, item.contentType);
         }
 
         await mediaCollection.updateOne(
           { projectId, position: item.position },
           {
-            $set: {
+            $setOnInsert: {
               _id: mediaId,
               id: mediaId,
+              createdAt: now,
+            },
+            $set: {
               projectId,
               storagePath: item.storagePath,
               altText: item.altText,
               position: item.position,
               ...(item.data ? { data: item.data } : {}),
               ...(item.contentType ? { contentType: item.contentType } : {}),
-              createdAt: now,
+              updatedAt: now,
             },
           },
           { upsert: true }

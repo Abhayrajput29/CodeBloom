@@ -43,8 +43,9 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile
   });
   const [prefNotice, setPrefNotice] = useState("");
 
-  // Load Sessions & Preferences
+  // Load Sessions & Preferences when authenticated
   useEffect(() => {
+    if (!user) return;
     let active = true;
     if (activeTab === "security") {
       fetch("/api/settings/sessions")
@@ -67,7 +68,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: "profile
     return () => {
       active = false;
     };
-  }, [activeTab]);
+  }, [activeTab, user]);
 
   async function handlePasswordChange(e: FormEvent) {
     e.preventDefault();

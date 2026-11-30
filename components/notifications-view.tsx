@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, CheckCheck, Flame, MessageSquare, Sparkles, UserPlus } from "lucide-react";
 import { PageHeading, EmptyState } from "@/components/ui/page-state";
+import { InlineProgressBar } from "@/components/ui/fancy-progress-bar";
+import NotificationStack, { type StackNotification } from "@/components/ui/notification-stack";
+import { useAuth } from "@/components/auth-provider";
+import { useRealtime } from "@/components/use-realtime";
+import { fetchJsonDeduplicated, invalidateClientFetchCache } from "@/lib/client-cache";
 import type { NotificationItem } from "@/lib/notifications";
 
 function getRelativeTime(isoString: string): string {
@@ -40,6 +45,7 @@ function getNotificationIcon(type: NotificationItem["type"]) {
 }
 
 export function NotificationsView() {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -47,23 +53,27 @@ export function NotificationsView() {
   const [error, setError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
 
+  useRealtime(user ? `user:${user.id}` : null, (eventType, data) => {
+    if (eventType === "notification" && data?.notification && typeof data.notification === "object") {
+      const incoming = data.notification as NotificationItem;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev];
+      });
+      setUnreadCount((count) => count + 1);
+    }
+  });
+
   useEffect(() => {
     let active = true;
-    void fetch("/api/notifications", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Could not load notifications.");
-        return (await res.json()) as { notifications: NotificationItem[]; unreadCount: number };
-      })
+    void fetchJsonDeduplicated<{ notifications: NotificationItem[]; unreadCount: number }>("/api/notifications")
       .then((data) => {
-        if (active) {
+        if (active && data) {
           setNotifications(data.notifications || []);
           setUnreadCount(data.unreadCount || 0);
           setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Unable to load notifications.");
+        } else if (active) {
+          setError("Could not load notifications.");
           setLoading(false);
         }
       });
@@ -83,6 +93,7 @@ export function NotificationsView() {
         body: JSON.stringify({ all: true }),
       });
       if (res.ok) {
+        invalidateClientFetchCache("/api/notifications");
         setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
         setUnreadCount(0);
       }
@@ -152,9 +163,7 @@ export function NotificationsView() {
       </div>
 
       {loading ? (
-        <div className="feed-status" role="status">
-          <span className="spinner" aria-hidden="true" /> Loading activity stream…
-        </div>
+        <InlineProgressBar label="Syncing activity stream…" />
       ) : error ? (
         <p className="error-banner" role="alert">{error}</p>
       ) : displayed.length === 0 ? (
@@ -182,7 +191,23 @@ export function NotificationsView() {
           />
         )
       ) : (
-        <div className="notif-list">
+        <>
+          <div className="cb-notif-page-stack-wrap">
+            <NotificationStack
+              key={displayed.slice(0, 6).map((n) => n.id).join(",")}
+              title={filter === "unread" ? "Unread Stack" : "Quick Triage Stack"}
+              notifications={displayed.slice(0, 6).map((item): StackNotification => ({
+                id: item.id,
+                app: item.type,
+                title: item.actorName,
+                body: item.projectName ? `${item.message} (${item.projectName})` : item.message,
+                time: getRelativeTime(item.createdAt),
+                icon: <span className="cb-notif-stack-badge">{getNotificationIcon(item.type)}</span>,
+              }))}
+              onDismiss={(id) => void handleMarkSingleRead(id)}
+            />
+          </div>
+          <div className="notif-list">
           {displayed.map((item) => (
             <article
               key={item.id}
@@ -223,7 +248,8 @@ export function NotificationsView() {
               {!item.read && <span className="notif-unread-dot" title="Unread notification" />}
             </article>
           ))}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

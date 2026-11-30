@@ -11,7 +11,14 @@ export interface UserDoc {
   usernameNormalized: string;
   displayName: string;
   bio?: string;
+  githubHandle?: string;
+  gender?: "" | "prefer_not_to_say" | "male" | "female" | "non_binary" | "other";
+  role?: string;
+  location?: string;
+  websiteUrl?: string;
+  skills?: string[];
   avatarUrl?: string | null;
+  sessionVersion?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -119,6 +126,7 @@ export interface MessageDoc {
   senderUsername: string;
   senderName: string;
   recipientId: string;
+  recipientIds?: string[];
   recipientUsername: string;
   body: string;
   read: boolean;
@@ -128,6 +136,9 @@ export interface MessageDoc {
 export interface ConversationDoc {
   _id: string;
   id: string;
+  type?: "direct" | "group";
+  title?: string;
+  createdBy?: string;
   participants: string[]; // user IDs
   participantDetails: Array<{ id: string; username: string; displayName: string }>;
   lastMessageSnippet: string;
@@ -143,6 +154,16 @@ export interface UserPreferencesDoc {
   emailOnAnnouncements: boolean;
   theme: "dark" | "light" | "system";
   updatedAt: string;
+}
+
+export interface RealtimeEventDoc {
+  _id: string;
+  id: string;
+  channel: string;
+  event: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  expiresAt: Date;
 }
 
 export async function getUsersCollection(db?: Db): Promise<Collection<UserDoc>> {
@@ -208,5 +229,10 @@ export async function getConversationsCollection(db?: Db): Promise<Collection<Co
 export async function getUserPreferencesCollection(db?: Db): Promise<Collection<UserPreferencesDoc>> {
   const database = db ?? (await getMongoDb());
   return database.collection<UserPreferencesDoc>("user_preferences");
+}
+
+export async function getRealtimeEventsCollection(db?: Db): Promise<Collection<RealtimeEventDoc>> {
+  const database = db ?? (await getMongoDb());
+  return database.collection<RealtimeEventDoc>("realtime_events");
 }
 

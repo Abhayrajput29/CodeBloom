@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getAuthenticatedUser, invalidateAuthUserCache } from "@/lib/auth";
 import { getUsersCollection } from "@/lib/mongodb/collections";
 import { isMongoConfigured } from "@/lib/mongodb/client";
 import { checkRateLimit, getClientIp, isOriginAllowed } from "@/lib/security";
@@ -62,8 +62,11 @@ export async function POST(request: Request) {
     const users = await getUsersCollection();
     await users.updateOne(
       { $or: [{ id: targetUserId }, { _id: targetUserId }] },
-      { $set: { passwordHash, updatedAt: new Date().toISOString() } }
+      { $set: { passwordHash, updatedAt: new Date().toISOString() }, $inc: { sessionVersion: 1 } }
     );
+    if (typeof invalidateAuthUserCache === "function") {
+      invalidateAuthUserCache(targetUserId);
+    }
 
     return NextResponse.json({ success: true, message: "Your password has been updated." });
   } catch {

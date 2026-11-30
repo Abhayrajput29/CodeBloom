@@ -5,10 +5,15 @@ import { getUserNotifications, markNotificationsAsRead } from "@/lib/notificatio
 
 export async function GET() {
   const user = await getAuthenticatedUser();
-  const effectiveUserId = user?.id || "demo-user-id";
+  if (!user) {
+    return NextResponse.json(
+      { notifications: [], unreadCount: 0 },
+      { headers: { "Cache-Control": "private, no-cache, no-store, must-revalidate" } }
+    );
+  }
 
   try {
-    const data = await getUserNotifications(effectiveUserId);
+    const data = await getUserNotifications(user.id);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, no-cache, no-store, must-revalidate" },
     });
@@ -23,9 +28,11 @@ export async function PATCH(request: Request) {
   }
 
   const user = await getAuthenticatedUser();
-  const effectiveUserId = user?.id || "demo-user-id";
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to update notifications." }, { status: 401 });
+  }
 
-  const rateCheck = checkRateLimit(`notif-patch:${effectiveUserId}`, 60, 60_000);
+  const rateCheck = checkRateLimit(`notif-patch:${user.id}`, 60, 60_000);
   if (!rateCheck.allowed) {
     return NextResponse.json(
       { error: "Too many requests. Please slow down." },
@@ -35,7 +42,7 @@ export async function PATCH(request: Request) {
 
   try {
     const body = (await request.json().catch(() => ({}))) as { notificationId?: string; all?: boolean };
-    const result = await markNotificationsAsRead(effectiveUserId, {
+    const result = await markNotificationsAsRead(user.id, {
       notificationId: typeof body.notificationId === "string" ? body.notificationId : undefined,
       all: Boolean(body.all),
     });

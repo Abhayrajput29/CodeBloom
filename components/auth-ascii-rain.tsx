@@ -1,28 +1,18 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { useTheme } from "@/components/theme-provider";
 
 interface AuthAsciiRainProps {
   isPasswordActive?: boolean;
   className?: string;
 }
 
-const ASCII_GLYPHS = [
-  "{", "}", "(", ")", "[", "]", "<", ">", "/", "\\", "+", "-", "*", "=",
-  ":", ";", "_", "~", "|", "^", "%", "$", "#", "@", "!", "?",
-  "0", "1", "C", "o", "d", "e", "B", "l", "o", "o", "m",
-  "X", "8", "§", "✦", "❖",
-];
-
-interface StreamColumn {
+interface PixelColumn {
   x: number;
   y: number;
   speedMultiplier: number;
   length: number;
-  chars: string[];
-  isCoral: boolean;
-  mutationCooldown: number;
+  isHotAmber: boolean;
 }
 
 export const AuthAsciiRain = React.memo(function AuthAsciiRain({
@@ -31,14 +21,9 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
 }: AuthAsciiRainProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { theme } = useTheme();
 
-  // Dynamic prop references so the render loop never tears down or interrupts
   const isPasswordActiveRef = useRef(isPasswordActive);
   isPasswordActiveRef.current = isPasswordActive;
-
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -48,58 +33,50 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId = 0;
     let width = 0;
     let height = 0;
-    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const fontSize = 14;
+    const dpr = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const tileSize = 14;
+    const gap = 2;
+    const cell = tileSize - gap;
 
-    const getRandomChar = () =>
-      ASCII_GLYPHS[Math.floor(Math.random() * ASCII_GLYPHS.length)];
+    const columns: PixelColumn[] = [];
 
-    const columns: StreamColumn[] = [];
-
-    // Safely sync columns without resetting positions of active falling streams
     const syncColumns = (w: number, h: number) => {
-      const targetCount = Math.max(1, Math.floor(w / fontSize));
+      const targetCount = Math.max(1, Math.floor(w / tileSize));
+      const offsetX = Math.floor((w - targetCount * tileSize) / 2);
 
-      // Initial creation on first load
       if (columns.length === 0) {
         for (let i = 0; i < targetCount; i++) {
-          const len = Math.floor(10 + Math.random() * 16);
-          const chars: string[] = [];
-          for (let j = 0; j < len; j++) chars.push(getRandomChar());
+          const len = Math.floor(7 + Math.random() * 12);
           columns.push({
-            x: i * fontSize + 2,
-            y: Math.random() * h * 1.5 - h * 0.25,
-            speedMultiplier: 0.75 + Math.random() * 0.6,
+            x: offsetX + i * tileSize,
+            y: Math.random() * h * 1.4 - h * 0.3,
+            speedMultiplier: 0.65 + Math.random() * 0.75,
             length: len,
-            chars,
-            isCoral: Math.random() < 0.2,
-            mutationCooldown: Math.floor(Math.random() * 8),
+            isHotAmber: Math.random() < 0.35,
           });
         }
         return;
       }
 
-      // Add columns if widened
+      for (let i = 0; i < Math.min(columns.length, targetCount); i++) {
+        columns[i].x = offsetX + i * tileSize;
+      }
+
       while (columns.length < targetCount) {
         const i = columns.length;
-        const len = Math.floor(10 + Math.random() * 16);
-        const chars: string[] = [];
-        for (let j = 0; j < len; j++) chars.push(getRandomChar());
+        const len = Math.floor(7 + Math.random() * 12);
         columns.push({
-          x: i * fontSize + 2,
-          y: Math.random() * h * 1.5 - h * 0.25,
-          speedMultiplier: 0.75 + Math.random() * 0.6,
+          x: offsetX + i * tileSize,
+          y: Math.random() * h * 1.4 - h * 0.3,
+          speedMultiplier: 0.65 + Math.random() * 0.75,
           length: len,
-          chars,
-          isCoral: Math.random() < 0.2,
-          mutationCooldown: Math.floor(Math.random() * 8),
+          isHotAmber: Math.random() < 0.35,
         });
       }
 
-      // Trim if narrowed
       if (columns.length > targetCount) {
         columns.length = targetCount;
       }
@@ -112,24 +89,7 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
 
       if (newWidth <= 0 || newHeight <= 0) return;
 
-      // Only re-dimension canvas if size actually changed
       if (Math.abs(newWidth - width) > 1 || Math.abs(newHeight - height) > 1) {
-        // Capture existing frame to preserve visual continuity across resizes
-        let prevSnapshot: HTMLCanvasElement | null = null;
-        if (width > 0 && height > 0 && canvas.width > 0 && canvas.height > 0) {
-          try {
-            prevSnapshot = document.createElement("canvas");
-            prevSnapshot.width = canvas.width;
-            prevSnapshot.height = canvas.height;
-            const pCtx = prevSnapshot.getContext("2d");
-            if (pCtx) {
-              pCtx.drawImage(canvas, 0, 0);
-            }
-          } catch {
-            // Ignore snapshot errors
-          }
-        }
-
         width = newWidth;
         height = newHeight;
 
@@ -138,13 +98,7 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
 
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.scale(dpr, dpr);
-
-        if (prevSnapshot) {
-          ctx.drawImage(prevSnapshot, 0, 0, width, height);
-        }
-
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         syncColumns(width, height);
       }
     };
@@ -156,8 +110,7 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
     });
     resizeObserver.observe(container);
 
-    // Velocity smoothing: positive = downwards, negative = upwards
-    let currentSpeed = 1.8;
+    let currentSpeed = 1.9;
 
     const render = () => {
       if (width <= 0 || height <= 0) {
@@ -165,105 +118,82 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
         return;
       }
 
-      // Smoothly reverse direction when entering password
-      const targetSpeed = isPasswordActiveRef.current ? -3.4 : 2.0;
+      const targetSpeed = isPasswordActiveRef.current ? -3.2 : 1.9;
       currentSpeed += (targetSpeed - currentSpeed) * 0.08;
 
       const isLight =
-        themeRef.current === "light" ||
-        (typeof document !== "undefined" &&
-          document.documentElement.getAttribute("data-theme") === "light");
+        typeof document !== "undefined" &&
+        document.documentElement.getAttribute("data-theme") === "light";
 
-      // Transparent clearing with subtle trailing decay
-      if (isLight) {
-        ctx.fillStyle = "rgba(244, 244, 246, 0.26)";
-      } else {
-        ctx.fillStyle = "rgba(18, 18, 22, 0.22)";
-      }
+      // Clean obsidian or warm stone-linen backdrop fill with subtle decay
+      ctx.fillStyle = isLight ? "rgba(235, 229, 219, 0.36)" : "rgba(10, 10, 12, 0.32)";
       ctx.fillRect(0, 0, width, height);
 
-      ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-      ctx.textBaseline = "top";
+      // Subtle background grid lines reminiscent of the landing thermal grid
+      ctx.fillStyle = isLight ? "rgba(17, 17, 19, 0.035)" : "rgba(255, 255, 255, 0.025)";
+      const rows = Math.ceil(height / tileSize);
+      for (let i = 0; i < columns.length; i++) {
+        for (let r = 0; r < rows; r++) {
+          ctx.fillRect(columns[i].x, r * tileSize, cell, cell);
+        }
+      }
 
       const isUpwards = currentSpeed < 0;
 
       for (let i = 0; i < columns.length; i++) {
         const col = columns[i];
 
-        // Randomly mutate characters for digital shimmers
-        col.mutationCooldown++;
-        if (col.mutationCooldown > 10) {
-          const mutateIndex = Math.floor(Math.random() * col.chars.length);
-          col.chars[mutateIndex] = getRandomChar();
-          col.mutationCooldown = 0;
-        }
+        for (let j = 0; j < col.length; j++) {
+          const rawY = isUpwards
+            ? col.y + j * tileSize
+            : col.y + (col.length - 1 - j) * tileSize;
 
-        // Render glyphs along the column stream
-        for (let j = 0; j < col.chars.length; j++) {
-          const char = col.chars[j];
-
-          let charY: number;
-          if (isUpwards) {
-            charY = col.y + j * fontSize;
-          } else {
-            charY = col.y + (col.chars.length - 1 - j) * fontSize;
-          }
-
-          if (charY < -fontSize || charY > height + fontSize) continue;
+          // Snap to discrete pixel grid row for authentic pixel-art cadence
+          const pixelY = Math.round(rawY / tileSize) * tileSize;
+          if (pixelY < -tileSize || pixelY > height + tileSize) continue;
 
           const isHead = j === 0;
-          const fade = 1 - j / col.chars.length;
+          const fade = 1 - j / col.length;
 
-          if (isLight) {
-            if (isHead) {
-              ctx.fillStyle = col.isCoral
-                ? "rgba(255, 107, 91, 1)"
-                : "rgba(37, 99, 235, 1)";
-              ctx.shadowColor = col.isCoral
-                ? "rgba(255, 107, 91, 0.6)"
-                : "rgba(37, 99, 235, 0.6)";
-              ctx.shadowBlur = 4;
-            } else {
-              ctx.fillStyle = col.isCoral
-                ? `rgba(235, 90, 75, ${0.18 + fade * 0.72})`
-                : `rgba(30, 64, 175, ${0.15 + fade * 0.75})`;
-              ctx.shadowBlur = 0;
-            }
+          if (isHead) {
+            ctx.fillStyle = isLight ? "#9A2A0C" : col.isHotAmber ? "#FFF8E1" : "#FDE68A";
+            ctx.shadowColor = col.isHotAmber
+              ? "rgba(245, 158, 11, 0.9)"
+              : "rgba(220, 68, 5, 0.85)";
+            ctx.shadowBlur = isLight ? 4 : 10;
+          } else if (fade > 0.65) {
+            ctx.fillStyle = col.isHotAmber
+              ? `rgba(245, 158, 11, ${0.4 + fade * 0.55})`
+              : `rgba(220, 68, 5, ${0.45 + fade * 0.5})`;
+            ctx.shadowBlur = 0;
+          } else if (fade > 0.3) {
+            ctx.fillStyle = isLight
+              ? `rgba(234, 118, 58, ${0.25 + fade * 0.55})`
+              : `rgba(185, 42, 12, ${0.25 + fade * 0.65})`;
+            ctx.shadowBlur = 0;
           } else {
-            if (isHead) {
-              ctx.fillStyle = col.isCoral
-                ? "rgba(255, 230, 220, 1)"
-                : "rgba(240, 249, 255, 1)";
-              ctx.shadowColor = col.isCoral
-                ? "rgba(255, 107, 91, 0.9)"
-                : "rgba(56, 189, 248, 0.85)";
-              ctx.shadowBlur = 8;
-            } else {
-              ctx.fillStyle = col.isCoral
-                ? `rgba(255, 107, 91, ${0.15 + fade * 0.75})`
-                : `rgba(56, 189, 248, ${0.12 + fade * 0.78})`;
-              ctx.shadowBlur = col.isCoral && fade > 0.6 ? 4 : 0;
-            }
+            ctx.fillStyle = isLight
+              ? `rgba(245, 180, 120, ${0.18 + fade * 0.45})`
+              : `rgba(110, 18, 14, ${0.12 + fade * 0.55})`;
+            ctx.shadowBlur = 0;
           }
 
-          ctx.fillText(char, col.x, charY);
+          ctx.fillRect(col.x, pixelY, cell, cell);
         }
 
-        // Advance column stream
         col.y += currentSpeed * col.speedMultiplier;
 
-        // Seamless wrap around
         if (currentSpeed >= 0) {
-          if (col.y - col.length * fontSize > height) {
-            col.y = -col.length * fontSize;
-            col.speedMultiplier = 0.75 + Math.random() * 0.6;
-            col.isCoral = Math.random() < 0.2;
+          if (col.y - col.length * tileSize > height) {
+            col.y = -col.length * tileSize;
+            col.speedMultiplier = 0.65 + Math.random() * 0.75;
+            col.isHotAmber = Math.random() < 0.35;
           }
         } else {
-          if (col.y + col.length * fontSize < -fontSize) {
-            col.y = height + col.length * fontSize;
-            col.speedMultiplier = 0.75 + Math.random() * 0.6;
-            col.isCoral = Math.random() < 0.2;
+          if (col.y + col.length * tileSize < -tileSize) {
+            col.y = height + col.length * tileSize;
+            col.speedMultiplier = 0.65 + Math.random() * 0.75;
+            col.isHotAmber = Math.random() < 0.35;
           }
         }
       }
@@ -278,14 +208,14 @@ export const AuthAsciiRain = React.memo(function AuthAsciiRain({
       cancelAnimationFrame(animationFrameId);
       resizeObserver.disconnect();
     };
-  }, []); // Run effect once on mount so rain animation never stops on mode switch
+  }, []);
 
   return (
     <div
       ref={containerRef}
       className={`auth-ascii-rain-window absolute inset-0 w-full h-full pointer-events-none select-none overflow-hidden ${className}`}
       role="img"
-      aria-label="ASCII rain effect across authentication showcase window"
+      aria-label="Falling thermal pixels across authentication showcase window"
     >
       <canvas
         ref={canvasRef}

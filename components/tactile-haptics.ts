@@ -11,6 +11,7 @@ export type HapticIntensity = "light" | "medium" | "heavy" | "story";
 class TactileHapticsEngine {
   private audioCtx: AudioContext | null = null;
   private initialized: boolean = false;
+  private hasUserGesture: boolean = false;
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -44,6 +45,7 @@ class TactileHapticsEngine {
    * that physically vibrates the Mac trackpad / aluminum chassis and phone chassis
    */
   public playMechanicalImpulse(intensity: HapticIntensity = "light") {
+    if (!this.hasUserGesture && !this.audioCtx) return;
     const ctx = this.initAudio();
     if (!ctx) return;
 
@@ -95,15 +97,23 @@ class TactileHapticsEngine {
     this.initialized = true;
 
     // Initialize audio context on very first user interaction
-    const primeGesture = () => {
+    const primeGesture = (event: Event) => {
+      const target = event.target;
+      const control = target instanceof Element
+        ? target.closest("button, a[href], input, textarea, select, summary, [role='button'], [role='switch'], [contenteditable='true']")
+        : null;
+      if (!control) return;
+      if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
+
+      this.hasUserGesture = true;
       this.initAudio();
       window.removeEventListener("pointerdown", primeGesture);
       window.removeEventListener("touchstart", primeGesture);
       window.removeEventListener("keydown", primeGesture);
     };
-    window.addEventListener("pointerdown", primeGesture, { passive: true, once: true });
-    window.addEventListener("touchstart", primeGesture, { passive: true, once: true });
-    window.addEventListener("keydown", primeGesture, { passive: true, once: true });
+    window.addEventListener("pointerdown", primeGesture, { passive: true });
+    window.addEventListener("touchstart", primeGesture, { passive: true });
+    window.addEventListener("keydown", primeGesture, { passive: true });
 
     // WebKit Force Touch trackpad hook on macOS Safari / WebKit
     window.addEventListener("webkitmouseforcewillbegin", () => {
@@ -117,4 +127,3 @@ class TactileHapticsEngine {
 }
 
 export const tactile = new TactileHapticsEngine();
-

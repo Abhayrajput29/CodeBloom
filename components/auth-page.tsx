@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { authSuccessDestination, safeAuthDestination } from "@/lib/auth-destination";
-import { AuthBotanicalGrip } from "@/components/auth-botanical-grip";
+import { ThermalGridScene } from "@/components/thermal-grid-bg/thermal-grid-scene";
 import { CodeBloomLogo } from "@/components/code-bloom-logo";
 
 type AuthMode = "login" | "signup" | "forgot" | "reset";
@@ -89,11 +89,35 @@ export function AuthPage({ mode, next = "/dashboard", authError = false }: { mod
     }
   }
 
+  async function handleOAuth(provider: "github" | "google") {
+    setError("");
+    setMessage("");
+    setBusy(true);
+    const client = createSupabaseBrowserClient();
+    try {
+      const { error: authError } = await client.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`,
+        },
+      });
+      if (authError) throw authError;
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : `${provider === "github" ? "GitHub" : "Google"} sign in could not be started.`
+      );
+      setBusy(false);
+    }
+  }
+
   const needsEmail = mode !== "reset";
   const needsPassword = mode === "login" || mode === "signup" || mode === "reset";
-  return <main className="auth-public-page" data-auth-mode={mode}>
+  return <main className="auth-public-page cb-thermal-auth" data-auth-mode={mode}>
+    <ThermalGridScene />
     <header className="auth-public-nav">
-      <CodeBloomLogo className="auth-cb-logo" />
+      <CodeBloomLogo variant="retreats" className="auth-cb-logo" />
       <div className="auth-public-nav-actions">
         <button className="icon-button theme-button" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
           {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
@@ -143,7 +167,6 @@ export function AuthPage({ mode, next = "/dashboard", authError = false }: { mod
       </aside>
 
       <div className="auth-panel-stage relative w-full flex justify-center">
-        <AuthBotanicalGrip cardRef={panelRef} />
         <section ref={panelRef} className="auth-panel relative z-10" aria-labelledby="auth-title">
           <Link className="auth-back-link" href="/"><ArrowLeft size={14} /> Back to CodeBloom</Link>
           <span className="auth-panel-mark"><Sprout size={22} /></span>
@@ -197,7 +220,91 @@ export function AuthPage({ mode, next = "/dashboard", authError = false }: { mod
             <button className="button button-primary button-wide auth-submit" type="submit" disabled={busy}>
               {busy ? "Please wait…" : mode === "login" ? "Sign in" : mode === "signup" ? <>Create account <ArrowRight size={16} /></> : mode === "forgot" ? "Send recovery link" : "Update password"}
             </button>
+            {mode === "login" && (
+              <button
+                type="button"
+                className="button button-ghost button-wide"
+                style={{ marginTop: "0.5rem" }}
+                disabled={busy}
+                onClick={async () => {
+                  setError("");
+                  setMessage("");
+                  setBusy(true);
+                  const client = createSupabaseBrowserClient();
+                  try {
+                    const { error: authError } = await client.auth.signInWithPassword({
+                      email: "demo@codebloom.dev",
+                      password: "demo",
+                    });
+                    if (authError) throw authError;
+                    await refresh();
+                    router.replace(authSuccessDestination(destination, "login"));
+                    router.refresh();
+                  } catch (cause) {
+                    setError(cause instanceof Error ? cause.message : "Demo sign in failed.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Sign in with Demo Account
+              </button>
+            )}
           </form>
+
+          {(mode === "login" || mode === "signup") && (
+            <div className="auth-social-section">
+              <span className="auth-social-divider">
+                <span>OR CONTINUE WITH</span>
+              </span>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem", marginTop: "0.75rem" }}>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "0.5rem",
+                    fontSize: "0.825rem",
+                    padding: "0.55rem 0.75rem",
+                    borderRadius: "9999px",
+                  }}
+                  onClick={() => handleOAuth("github")}
+                  disabled={busy}
+                  title="Sign in with GitHub"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                  </svg>
+                  <span>GitHub</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "0.5rem",
+                    fontSize: "0.825rem",
+                    padding: "0.55rem 0.75rem",
+                    borderRadius: "9999px",
+                  }}
+                  onClick={() => handleOAuth("google")}
+                  disabled={busy}
+                  title="Sign in with Google / Gmail"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" />
+                  </svg>
+                  <span>Google</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="auth-switch">{mode === "login" ? <>New to CodeBloom? <Link href={`/signup?next=${encodeURIComponent(destination)}`}>Create an account</Link></> : mode === "signup" ? <>Already growing with us? <Link href={`/login?next=${encodeURIComponent(destination)}`}>Sign in</Link></> : mode === "forgot" ? <>Remembered it? <Link href={`/login?next=${encodeURIComponent(destination)}`}>Back to sign in</Link></> : <>Password updated? <Link href="/login">Sign in</Link></>}</div>
           <p className="auth-privacy-note">By continuing, you agree to keep the garden welcoming. Your account is secured with MongoDB Atlas.</p>
         </section>

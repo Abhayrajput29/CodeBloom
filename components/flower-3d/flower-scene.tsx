@@ -10,16 +10,37 @@ export function FlowerScene() {
   const { theme } = useTheme();
   const themeRef = useRef(theme);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const worldRef = useRef<BotanicalWorld | null>(null);
   const asciiPassRef = useRef<AsciiPostProcessor | null>(null);
   const [bloomProgress, setBloomProgress] = useState(0.0);
   const [renderMode, setRenderMode] = useState<"ascii" | "silk">("ascii");
   const renderModeRef = useRef<"ascii" | "silk">("ascii");
 
-  // Keep renderModeRef and themeRef in sync
+  // Helper to resolve optimal pixel ratio per mode
+  const getRenderPixelRatio = useCallback((mode: "ascii" | "silk") => {
+    if (typeof window === "undefined") return 1;
+    if (mode === "silk") {
+      // Silk 3D mode: render at native display resolution (up to 2x for Retina/4K sharpness)
+      return Math.min(window.devicePixelRatio || 1, 2);
+    }
+    // ASCII mode: a modest scale is optimal for the glyph character grid
+    return window.innerWidth < 768 ? 1 : 0.8;
+  }, []);
+
+  // Dynamically update renderer resolution & DPR when switching between ASCII and Silk
   useEffect(() => {
     renderModeRef.current = renderMode;
-  }, [renderMode]);
+    const renderer = rendererRef.current;
+    if (renderer && typeof window !== "undefined") {
+      const dpr = getRenderPixelRatio(renderMode);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (asciiPassRef.current) {
+        asciiPassRef.current.setSize(window.innerWidth, window.innerHeight, dpr);
+      }
+    }
+  }, [renderMode, getRenderPixelRatio]);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -57,6 +78,9 @@ export function FlowerScene() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const rootElement = canvas.closest<HTMLElement>(".hw-root");
+
+    const initialPixelRatio = getRenderPixelRatio(renderModeRef.current);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -64,14 +88,15 @@ export function FlowerScene() {
         canvas,
         antialias: true,
         alpha: true,
-        powerPreference: "default",
+        powerPreference: "high-performance",
         failIfMajorPerformanceCaveat: false,
       });
       renderer.setClearColor(0x000000, 0);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(initialPixelRatio);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.92;
+      rendererRef.current = renderer;
     } catch (e) {
       // Graceful fallback for environments without WebGL support (e.g. headless jsdom or disabled GPU)
       console.warn("WebGL not supported in current environment", e);
@@ -98,12 +123,11 @@ export function FlowerScene() {
     scene.add(world.rootGroup);
 
     // ASCII Post-Processor for matrix/code character flower rendering
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const asciiPass = new AsciiPostProcessor(
       renderer,
       window.innerWidth,
       window.innerHeight,
-      dpr,
+      initialPixelRatio,
       themeRef.current
     );
     asciiPassRef.current = asciiPass;
@@ -126,7 +150,6 @@ export function FlowerScene() {
       mouse.targetY = -(e.clientY / window.innerHeight) * 2 + 1;
       mouse.ndcX = mouse.targetX;
       mouse.ndcY = mouse.targetY;
-      world.setMousePosition(mouse.ndcX, mouse.ndcY, camera);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
@@ -136,7 +159,6 @@ export function FlowerScene() {
         mouse.targetY = -(touch.clientY / window.innerHeight) * 2 + 1;
         mouse.ndcX = mouse.targetX;
         mouse.ndcY = mouse.targetY;
-        world.setMousePosition(mouse.ndcX, mouse.ndcY, camera);
       }
     };
 
@@ -147,15 +169,26 @@ export function FlowerScene() {
     // 5. Scroll State Tracking across the entire landing page
     let targetScrollFraction = 0;
     let currentScrollFraction = 0;
-    const handleScroll = () => {
-      const maxScroll = Math.max(
+    let animationFrameId: number | null = null;
+    let lastFrameTime = 0;
+    let lastTime = performance.now();
+    let resumeAnimation = () => {};
+    let maxScroll = 1;
+    const updateScrollRange = () => {
+      maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
+    };
+    const updateScrollTarget = () => {
       targetScrollFraction = Math.max(0, Math.min(1, window.scrollY / maxScroll));
     };
+    const handleScroll = () => {
+      updateScrollTarget();
+    };
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
+    updateScrollRange();
+    updateScrollTarget();
     currentScrollFraction = targetScrollFraction;
 
     // 6. Window Resize
@@ -163,31 +196,51 @@ export function FlowerScene() {
     const handleResize = () => {
       const width = window.innerWidth;
       const height = window.innerHeight;
-      const currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const currentDpr = getRenderPixelRatio(renderModeRef.current);
       isMobile = width < 768;
       camera.aspect = width / height;
       camera.fov = isMobile ? 52 : 45;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(currentDpr);
       renderer.setSize(width, height);
       asciiPass.setSize(width, height, currentDpr);
+      updateScrollRange();
+      updateScrollTarget();
     };
     window.addEventListener("resize", handleResize);
     handleResize();
+    const scrollRangeObserver = rootElement && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          updateScrollRange();
+          updateScrollTarget();
+        })
+      : null;
+    if (rootElement) scrollRangeObserver?.observe(rootElement);
 
-    // 7. Animation Loop with bulletproof performance.now() timing
-    let animationFrameId: number;
-    let lastTime = performance.now();
-    const startTime = performance.now();
+    // Keep native scrolling in charge while the decorative scene follows the
+    // display refresh target with frame-rate-independent interpolation.
+    let elapsedTime = 0;
     let currentCamY = isMobile ? 2.6 : 3.2;
     let currentLookY = isMobile ? 2.6 : 3.2;
     let currentCamZ = isMobile ? 5.2 : 5.8;
-    let lastProgress = 0.0;
+    let lastReportedProgress = -1;
+    const lookTarget = new THREE.Vector3();
 
-    const animate = () => {
-      const now = performance.now();
+    const animate = (now: number) => {
+      if (document.hidden) {
+        animationFrameId = null;
+        return;
+      }
+      const minimumFrameInterval = 1000 / 60;
+      if (now - lastFrameTime < minimumFrameInterval) {
+        animationFrameId = requestAnimationFrame(animate);
+        return;
+      }
+
       const delta = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      const elapsedTime = (now - startTime) / 1000;
+      lastFrameTime = now;
+      elapsedTime += delta;
 
       // Smooth mouse lerping
       mouse.x += (mouse.targetX - mouse.x) * 0.06;
@@ -198,10 +251,11 @@ export function FlowerScene() {
       currentScrollFraction = THREE.MathUtils.lerp(currentScrollFraction, targetScrollFraction, scrollSmooth);
 
       // Update botanical world kinematics and bloom with smoothly interpolated scroll
+      world.setMousePosition(mouse.ndcX, mouse.ndcY, camera);
       world.update(delta, elapsedTime, currentScrollFraction);
-      // Only trigger React state updates when bloom progress actually animates (eliminates 60fps re-render overhead)
-      if (Math.abs(lastProgress - world.bloomProgress) > 0.04 || (world.bloomProgress < 0.99 && lastProgress !== world.bloomProgress)) {
-        lastProgress = world.bloomProgress;
+      const progress = world.bloomProgress;
+      if (Math.abs(lastReportedProgress - progress) >= 0.04 || (progress >= 1 && lastReportedProgress !== progress)) {
+        lastReportedProgress = progress;
         setBloomProgress(world.bloomProgress);
       }
 
@@ -225,8 +279,8 @@ export function FlowerScene() {
       camera.position.x = parallaxX;
       camera.position.y = currentCamY + parallaxY;
       camera.position.z = currentCamZ;
-
-      camera.lookAt(new THREE.Vector3(parallaxX * 0.3, currentLookY, 0));
+      lookTarget.set(parallaxX * 0.3, currentLookY, 0);
+      camera.lookAt(lookTarget);
 
       if (renderModeRef.current === "ascii") {
         if (world.particlesMesh) world.particlesMesh.visible = false;
@@ -239,7 +293,24 @@ export function FlowerScene() {
       animationFrameId = requestAnimationFrame(animate);
     };
 
-    animate();
+    resumeAnimation = () => {
+      if (!document.hidden && animationFrameId === null) {
+        animationFrameId = requestAnimationFrame(animate);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+        return;
+      }
+      lastTime = performance.now();
+      lastFrameTime = 0;
+      resumeAnimation();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    resumeAnimation();
 
     // Cleanup
     return () => {
@@ -248,13 +319,16 @@ export function FlowerScene() {
       window.removeEventListener("touchstart", handleTouchMove);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      scrollRangeObserver?.disconnect();
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       asciiPass.dispose();
       asciiPassRef.current = null;
       world.dispose();
       renderer.dispose();
+      rendererRef.current = null;
     };
-  }, []);
+  }, [getRenderPixelRatio]);
 
   return (
     <>
@@ -269,11 +343,6 @@ export function FlowerScene() {
         ref={canvasRef}
         aria-hidden="true"
         className="fixed inset-0 z-0 w-full h-full pointer-events-none"
-        style={{
-          background: "transparent",
-          willChange: "transform",
-          transform: "translateZ(0)",
-        }}
       />
 
       {/* Floating Botanical Experience HUD / Bloom Controller */}

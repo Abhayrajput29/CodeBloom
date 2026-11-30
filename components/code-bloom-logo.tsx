@@ -6,9 +6,11 @@ import { useEffect, useState } from "react";
 interface CodeBloomLogoProps {
   className?: string;
   onClick?: () => void;
+  href?: string;
+  variant?: "default" | "retreats";
 }
 
-export function CodeBloomLogo({ className = "", onClick }: CodeBloomLogoProps) {
+export function CodeBloomLogo({ className = "", onClick, href = "/", variant = "default" }: CodeBloomLogoProps) {
   const [bloomed, setBloomed] = useState(false);
 
   useEffect(() => {
@@ -19,9 +21,36 @@ export function CodeBloomLogo({ className = "", onClick }: CodeBloomLogoProps) {
     return () => clearTimeout(timer);
   }, []);
 
+  if (variant === "retreats") {
+    return (
+      <Link
+        href={href}
+        id="home"
+        aria-label="CodeBloom home"
+        onClick={onClick}
+        className={`cb-logo-retreats ${className}`}
+      >
+        <svg
+          width="22"
+          height="18"
+          viewBox="0 0 22 18"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="cb-logo-retreats-mark"
+          aria-hidden="true"
+        >
+          <path d="M4 2H19L16.5 5H1.5L4 2Z" fill="currentColor" />
+          <path d="M5.5 7.5H20.5L18 10.5H3L5.5 7.5Z" fill="currentColor" />
+          <path d="M2.5 13H15.5L13 16H0L2.5 13Z" fill="currentColor" />
+        </svg>
+        <span className="cb-logo-retreats-text">CodeBloom</span>
+      </Link>
+    );
+  }
+
   return (
     <Link
-      href="/"
+      href={href}
       id="home"
       aria-label="CodeBloom home"
       onClick={onClick}

@@ -3,6 +3,30 @@ import { authClient } from "@/lib/auth-client";
 export function createSupabaseBrowserClient() {
   return {
     auth: {
+      async signInWithOAuth({
+        provider,
+        options,
+      }: {
+        provider: "google" | "github";
+        options?: { redirectTo?: string; queryParams?: Record<string, string> };
+      }) {
+        if (typeof window !== "undefined") {
+          let next = "/dashboard";
+          if (options?.redirectTo) {
+            try {
+              const parsed = new URL(options.redirectTo);
+              next = parsed.searchParams.get("next") || parsed.pathname || "/dashboard";
+            } catch {
+              next = options.redirectTo;
+            }
+          }
+          const targetUrl = new URL(`/api/auth/oauth/${provider}`, window.location.origin);
+          targetUrl.searchParams.set("next", next);
+          window.location.href = targetUrl.toString();
+          return { data: { provider, url: targetUrl.toString() }, error: null };
+        }
+        return { data: null, error: null };
+      },
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
           const res = await authClient.login(email, password);

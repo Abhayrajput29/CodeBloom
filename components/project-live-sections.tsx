@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Check, ImagePlus, Send } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { useRealtime } from "@/components/use-realtime";
 import type { LiveProject, LiveProjectUpdate } from "@/lib/live-feed";
 
 /* eslint-disable @next/next/no-img-element -- Signed private Storage URLs are rendered directly rather than sent through an image proxy. */
@@ -18,24 +19,65 @@ export function ProjectLiveSections({ project }: { project: LiveProject }) {
   const [notice, setNotice] = useState("");
   const isOwner = user?.id === project.ownerId;
 
+  useRealtime(`project:${project.id}`, (eventType, data) => {
+    if (eventType === "update" && data?.update && typeof data.update === "object") {
+      const incoming = data.update as LiveProjectUpdate;
+      setUpdates((current) => {
+        if (current.some((u) => u.id === incoming.id)) return current;
+        const optIdx = current.findIndex((u) => u.id.startsWith("opt-") && u.title === incoming.title);
+        if (optIdx !== -1) {
+          const next = [...current];
+          next[optIdx] = incoming;
+          return next;
+        }
+        return [incoming, ...current];
+      });
+    }
+  });
+
   async function submitUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    const cleanTitle = title.trim();
+    const cleanBody = body.trim();
+    if (cleanTitle.length < 3 || !cleanBody) return;
+
+    const tempId = `opt-${Date.now()}`;
+    const optimistic: LiveProjectUpdate = {
+      id: tempId,
+      title: cleanTitle,
+      body: cleanBody,
+      createdAt: new Date().toISOString(),
+      authorName: user?.displayName || user?.username || "You",
+      authorUsername: user?.username || "you",
+    };
+
     setBusy(true);
     setError("");
     setNotice("");
+    setUpdates((current) => [optimistic, ...current]);
+    setTitle("");
+    setBody("");
+
     try {
       const response = await fetch(`/api/projects/${encodeURIComponent(project.slug)}/updates`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, body }),
+        body: JSON.stringify({ title: cleanTitle, body: cleanBody }),
       });
       const result = await response.json() as { update?: LiveProjectUpdate; error?: string };
       if (!response.ok || !result.update) throw new Error(result.error ?? "Unable to save this update.");
-      setUpdates((current) => [result.update!, ...current]);
-      setTitle("");
-      setBody("");
+      setUpdates((current) => {
+        if (current.some((u) => u.id === result.update!.id)) {
+          return current.filter((u) => u.id !== tempId);
+        }
+        return current.map((u) => (u.id === tempId ? result.update! : u));
+      });
       setNotice("Project update published.");
     } catch (cause) {
+      setUpdates((current) => current.filter((u) => u.id !== tempId));
+      setTitle(cleanTitle);
+      setBody(cleanBody);
       setError(cause instanceof Error ? cause.message : "Unable to save this update.");
     } finally {
       setBusy(false);

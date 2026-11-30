@@ -1,5 +1,5 @@
 import { isMongoConfigured } from "@/lib/mongodb/client";
-import { getNotificationsCollection } from "@/lib/mongodb/collections";
+import { broadcastRealtimeEvent } from "@/lib/realtime/events";
 
 export interface NotificationItem {
   id: string;
@@ -13,58 +13,12 @@ export interface NotificationItem {
   createdAt: string;
 }
 
-// In-memory fallback notifications for development / demo mode
 const memoryNotifications = new Map<string, NotificationItem[]>();
-
-function getInitialDemoNotifications(): NotificationItem[] {
-  const now = Date.now();
-  return [
-    {
-      id: "notif-1",
-      type: "vote",
-      actorName: "Amira Chen",
-      actorUsername: "amiracodes",
-      message: "appreciated your project Signal Garden.",
-      projectSlug: "signal-garden",
-      projectName: "Signal Garden",
-      read: false,
-      createdAt: new Date(now - 1000 * 60 * 12).toISOString(), // 12 mins ago
-    },
-    {
-      id: "notif-2",
-      type: "comment",
-      actorName: "Jordan Blake",
-      actorUsername: "jordanb",
-      message: "commented: \"The state synchronization pattern here is exceptionally clean!\"",
-      projectSlug: "ledger-leaf",
-      projectName: "Ledger Leaf",
-      read: false,
-      createdAt: new Date(now - 1000 * 60 * 75).toISOString(), // 1 hour ago
-    },
-    {
-      id: "notif-3",
-      type: "follow",
-      actorName: "Elena Rostova",
-      actorUsername: "erostova",
-      message: "started following your open-source builds.",
-      read: true,
-      createdAt: new Date(now - 1000 * 60 * 60 * 22).toISOString(), // 22 hours ago
-    },
-    {
-      id: "notif-4",
-      type: "welcome",
-      actorName: "CodeBloom Garden",
-      actorUsername: "codebloom",
-      message: "Welcome to CodeBloom! Explore thoughtful projects, share lessons, and plant your ideas.",
-      read: true,
-      createdAt: new Date(now - 1000 * 60 * 60 * 72).toISOString(), // 3 days ago
-    },
-  ];
-}
 
 export async function getUserNotifications(userId: string): Promise<{ notifications: NotificationItem[]; unreadCount: number }> {
   if (isMongoConfigured()) {
     try {
+      const { getNotificationsCollection } = await import("@/lib/mongodb/collections");
       const collection = await getNotificationsCollection();
       const docs = await collection
         .find({ userId })
@@ -72,28 +26,22 @@ export async function getUserNotifications(userId: string): Promise<{ notificati
         .limit(50)
         .toArray();
 
-      if (docs.length > 0) {
-        const notifications: NotificationItem[] = docs.map((doc) => ({
-          id: doc.id,
-          type: doc.type,
-          actorName: doc.actorName,
-          actorUsername: doc.actorUsername,
-          message: doc.message,
-          projectSlug: doc.projectSlug,
-          projectName: doc.projectName,
-          read: doc.read,
-          createdAt: doc.createdAt,
-        }));
-        const unreadCount = notifications.filter((n) => !n.read).length;
-        return { notifications, unreadCount };
-      }
+      const notifications: NotificationItem[] = docs.map((doc) => ({
+        id: doc.id,
+        type: doc.type,
+        actorName: doc.actorName,
+        actorUsername: doc.actorUsername,
+        message: doc.message,
+        projectSlug: doc.projectSlug,
+        projectName: doc.projectName,
+        read: doc.read,
+        createdAt: doc.createdAt,
+      }));
+      const unreadCount = notifications.filter((n) => !n.read).length;
+      return { notifications, unreadCount };
     } catch {
-      // Fall through to memory fallback
+      return { notifications: [], unreadCount: 0 };
     }
-  }
-
-  if (!memoryNotifications.has(userId)) {
-    memoryNotifications.set(userId, getInitialDemoNotifications());
   }
 
   const items = memoryNotifications.get(userId) || [];
@@ -107,6 +55,7 @@ export async function markNotificationsAsRead(
 ): Promise<{ success: boolean; unreadCount: number }> {
   if (isMongoConfigured()) {
     try {
+      const { getNotificationsCollection } = await import("@/lib/mongodb/collections");
       const collection = await getNotificationsCollection();
       if (options.all) {
         await collection.updateMany({ userId, read: false }, { $set: { read: true } });
@@ -116,12 +65,8 @@ export async function markNotificationsAsRead(
       const remainingUnread = await collection.countDocuments({ userId, read: false });
       return { success: true, unreadCount: remainingUnread };
     } catch {
-      // Fall through to memory
+      return { success: false, unreadCount: 0 };
     }
-  }
-
-  if (!memoryNotifications.has(userId)) {
-    memoryNotifications.set(userId, getInitialDemoNotifications());
   }
 
   const list = memoryNotifications.get(userId) || [];
@@ -140,7 +85,8 @@ export async function markNotificationsAsRead(
 
 export async function addNotification(
   userId: string,
-  notification: Omit<NotificationItem, "id" | "createdAt" | "read">
+  notification: Omit<NotificationItem, "id" | "createdAt" | "read">,
+  actorId = "system"
 ): Promise<NotificationItem> {
   const item: NotificationItem = {
     ...notification,
@@ -151,33 +97,35 @@ export async function addNotification(
 
   if (isMongoConfigured()) {
     try {
-      const collection = await getNotificationsCollection();
-      await collection.insertOne({
-        _id: item.id,
-        id: item.id,
-        userId,
-        actorId: "actor",
-        actorName: item.actorName,
-        actorUsername: item.actorUsername,
-        type: item.type,
-        projectId: item.projectSlug,
-        projectSlug: item.projectSlug,
-        projectName: item.projectName,
-        message: item.message,
-        read: false,
-        createdAt: item.createdAt,
-      });
+      const cols = await import("@/lib/mongodb/collections");
+      if (typeof cols.getNotificationsCollection === "function") {
+        const collection = await cols.getNotificationsCollection();
+        await collection.insertOne({
+          _id: item.id,
+          id: item.id,
+          userId,
+          actorId,
+          actorName: item.actorName,
+          actorUsername: item.actorUsername,
+          type: item.type,
+          projectId: item.projectSlug,
+          projectSlug: item.projectSlug,
+          projectName: item.projectName,
+          message: item.message,
+          read: false,
+          createdAt: item.createdAt,
+        });
+      }
+      broadcastRealtimeEvent(`user:${userId}`, "notification", { notification: item });
       return item;
     } catch {
-      // Fall through to memory
+      return item;
     }
   }
 
-  if (!memoryNotifications.has(userId)) {
-    memoryNotifications.set(userId, getInitialDemoNotifications());
-  }
   const list = memoryNotifications.get(userId) || [];
   list.unshift(item);
+  memoryNotifications.set(userId, list);
+  broadcastRealtimeEvent(`user:${userId}`, "notification", { notification: item });
   return item;
 }
-

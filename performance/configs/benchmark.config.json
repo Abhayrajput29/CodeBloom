@@ -1,0 +1,78 @@
+{
+  "staging": {
+    "mongoHost": "127.0.0.1",
+    "mongoPort": 27019,
+    "mongoDbName": "codebloom",
+    "mongoDbPath": "/tmp/codebloom-staging-mongo",
+    "appHost": "127.0.0.1",
+    "appPort": 3100,
+    "manifestPath": "/tmp/codebloom-staging-manifest.json"
+  },
+  "seed": {
+    "randomSeed": 20261129,
+    "usersCount": 1000,
+    "projectsCount": 250,
+    "votesCount": 5000,
+    "commentsCount": 2000,
+    "bookmarksCount": 1200,
+    "followsCount": 1000,
+    "conversationsCount": 400,
+    "messagesCount": 2000,
+    "notificationsCount": 1500
+  },
+  "workloadMix": {
+    "dashboardBrowsing": 0.20,
+    "projectExploration": 0.20,
+    "searchAndFiltering": 0.15,
+    "commentsAndVoting": 0.15,
+    "messaging": 0.10,
+    "notificationsAndActivity": 0.10,
+    "profileAndSettings": 0.05,
+    "authAndOther": 0.05
+  },
+  "stages": {
+    "baseline": [
+      { "name": "baseline-1", "vus": 1, "durationSeconds": 10 },
+      { "name": "baseline-5", "vus": 5, "durationSeconds": 10 },
+      { "name": "baseline-10", "vus": 10, "durationSeconds": 12 }
+    ],
+    "gradual": [
+      { "name": "gradual-50", "vus": 50, "durationSeconds": 15 },
+      { "name": "gradual-100", "vus": 100, "durationSeconds": 15 },
+      { "name": "gradual-250", "vus": 250, "durationSeconds": 18 },
+      { "name": "gradual-500", "vus": 500, "durationSeconds": 20 },
+      { "name": "gradual-750", "vus": 750, "durationSeconds": 20 },
+      { "name": "gradual-1000", "vus": 1000, "durationSeconds": 25 }
+    ],
+    "sustained": {
+      "name": "sustained-1000",
+      "vus": 1000,
+      "durationSeconds": 90,
+      "note": "Configurable up to 1800s; 90s default fits single-host validation while tracking RAM/CPU/pool stability over time"
+    },
+    "spike": [
+      { "name": "spike-100", "vus": 100, "durationSeconds": 10 },
+      { "name": "spike-500", "vus": 500, "durationSeconds": 12 },
+      { "name": "spike-1000", "vus": 1000, "durationSeconds": 15 }
+    ],
+    "stress": [
+      { "name": "stress-1250", "vus": 1250, "durationSeconds": 15 },
+      { "name": "stress-1500", "vus": 1500, "durationSeconds": 15 },
+      { "name": "stress-2000", "vus": 2000, "durationSeconds": 15 }
+    ],
+    "recovery": [
+      { "name": "recovery-50", "vus": 50, "durationSeconds": 15 }
+    ]
+  },
+  "targets": {
+    "apiP95Ms": 500,
+    "apiP99Ms": 1000,
+    "apiSuccessRatePct": 99.5,
+    "lcpMs": 2500,
+    "inpMs": 200,
+    "cls": 0.1,
+    "navigationMs": 1000,
+    "initialLoadMs": 3000,
+    "dataIntegrityPct": 100
+  }
+}

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAuthenticatedUser, getUsersCollection, isMongoConfigured } = vi.hoisted(() => ({
+const { getAuthenticatedUser, invalidateAuthUserCache, getUsersCollection, isMongoConfigured } = vi.hoisted(() => ({
   getAuthenticatedUser: vi.fn(),
+  invalidateAuthUserCache: vi.fn(),
   getUsersCollection: vi.fn(),
   isMongoConfigured: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({ getAuthenticatedUser }));
+vi.mock("@/lib/auth", () => ({ getAuthenticatedUser, invalidateAuthUserCache }));
 vi.mock("@/lib/mongodb/collections", () => ({ getUsersCollection }));
 vi.mock("@/lib/mongodb/client", () => ({ isMongoConfigured }));
 

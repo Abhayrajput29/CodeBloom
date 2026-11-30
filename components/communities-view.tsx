@@ -16,11 +16,13 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeading, EmptyState } from "@/components/ui/page-state";
+import { InlineProgressBar } from "@/components/ui/fancy-progress-bar";
 import { ProjectCard } from "@/components/project-card";
-import { useCommunity } from "@/components/community-provider";
 import { useAuth } from "@/components/auth-provider";
 import { AuthGateDialog } from "@/components/auth-gate-dialog";
+import { fetchJsonDeduplicated, invalidateClientFetchCache } from "@/lib/client-cache";
 import type { CommunityItem } from "@/lib/communities";
+import type { LiveProject } from "@/lib/live-feed";
 
 function getCommunityIcon(iconName: CommunityItem["iconName"]) {
   switch (iconName) {
@@ -42,40 +44,44 @@ function getCommunityIcon(iconName: CommunityItem["iconName"]) {
 }
 
 export function CommunitiesView({ slug }: { slug?: string }) {
-  const { user } = useAuth();
-  const { projects } = useCommunity();
+  const { user, loading: authLoading } = useAuth();
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
+  const [liveProjects, setLiveProjects] = useState<LiveProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [gateOpen, setGateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     const url = slug ? `/api/communities?slug=${encodeURIComponent(slug)}` : "/api/communities";
-    void fetch(url, { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Could not load communities");
-        return (await res.json()) as { communities?: CommunityItem[]; community?: CommunityItem };
-      })
+    void fetchJsonDeduplicated<{ communities?: CommunityItem[]; community?: CommunityItem }>(url)
       .then((data) => {
-        if (active) {
+        if (active && data) {
           if (data.community) {
             setCommunities([data.community]);
           } else if (data.communities) {
             setCommunities(data.communities);
           }
-          setLoading(false);
         }
-      })
-      .catch(() => {
         if (active) setLoading(false);
       });
+
+    if (slug) {
+      const endpoint = user ? "/api/feed?mode=New" : "/api/projects";
+      void fetchJsonDeduplicated<{ projects?: LiveProject[] }>(endpoint)
+        .then((data) => {
+          if (active && Array.isArray(data?.projects)) {
+            setLiveProjects(data.projects);
+          }
+        });
+    }
 
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, user, authLoading]);
 
   async function handleToggleMembership(communitySlug: string, currentlyJoined: boolean) {
     if (!user) {
@@ -105,6 +111,7 @@ export function CommunitiesView({ slug }: { slug?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: communitySlug, action: next ? "join" : "leave" }),
       });
+      invalidateClientFetchCache("/api/communities");
     } catch {
       // rollback on error
       setCommunities((prev) =>
@@ -132,9 +139,7 @@ export function CommunitiesView({ slug }: { slug?: string }) {
     if (loading) {
       return (
         <section className="community-page">
-          <div className="feed-status" role="status">
-            <span className="spinner" aria-hidden="true" /> Loading community space…
-          </div>
+          <InlineProgressBar label="Loading community space…" />
         </section>
       );
     }
@@ -156,7 +161,7 @@ export function CommunitiesView({ slug }: { slug?: string }) {
       );
     }
 
-    const matchedProjects = projects.filter((p) =>
+    const matchedProjects = liveProjects.filter((p) =>
       p.tags.some((tag) => community.tags.includes(tag.toLowerCase()))
     );
 
@@ -211,7 +216,11 @@ export function CommunitiesView({ slug }: { slug?: string }) {
         {matchedProjects.length > 0 ? (
           <div className="feed-list">
             {matchedProjects.map((project) => (
-              <ProjectCard key={project.slug} project={project} />
+              <ProjectCard
+                key={project.slug}
+                project={project}
+                liveProject={project}
+              />
             ))}
           </div>
         ) : (
@@ -264,9 +273,7 @@ export function CommunitiesView({ slug }: { slug?: string }) {
       </div>
 
       {loading ? (
-        <div className="feed-status" role="status">
-          <span className="spinner" aria-hidden="true" /> Loading topic spaces…
-        </div>
+        <InlineProgressBar label="Loading topic spaces…" />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Users size={26} />}

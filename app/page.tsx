@@ -1,8 +1,9 @@
-import { redirect } from "next/navigation";
 import { LandingPage } from "@/components/landing-page";
-import { getAuthenticatedUser } from "@/lib/auth";
 import { createPublicPageMetadata } from "@/lib/seo";
+import { getPublicPublishedProjects } from "@/lib/public-projects";
 import "./landing.css";
+
+export const revalidate = 30;
 
 export const metadata = createPublicPageMetadata(
   "Discover and build open-source projects",
@@ -11,6 +12,6 @@ export const metadata = createPublicPageMetadata(
 );
 
 export default async function HomePage() {
-  if (await getAuthenticatedUser()) redirect("/dashboard");
-  return <LandingPage />;
+  const liveProjects = await getPublicPublishedProjects(12);
+  return <LandingPage liveProjects={liveProjects} />;
 }

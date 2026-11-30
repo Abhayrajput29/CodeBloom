@@ -31,4 +31,14 @@ describe("project publishing validation", () => {
     expect(() => projectInputSchema.parse({ ...validProject, repositoryUrl: "http://github.com/codebloom/app" })).toThrow();
     expect(() => projectInputSchema.parse({ ...validProject, repositoryUrl: "https://github.com/codebloom/app/path" })).toThrow();
   });
+
+  it("accepts empty optional demoUrl and normalizes GitHub hash fragments", () => {
+    const result = projectInputSchema.parse({
+      ...validProject,
+      demoUrl: "",
+      repositoryUrl: "https://github.com/Abhayrajput29/SatNav#satnav--global-event-intelligence",
+    });
+    expect(result.demoUrl).toBe("");
+    expect(result.repositoryUrl).toBe("https://github.com/Abhayrajput29/SatNav");
+  });
 });

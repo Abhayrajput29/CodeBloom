@@ -149,8 +149,27 @@ export function AuthGlassDialog({
     }
   }
 
-  function handleOAuthSignIn(provider: "github" | "google") {
-    setError(`Direct ${provider === "github" ? "GitHub" : "Google"} single-sign-on is in preview. Please sign in or create an account with your email.`);
+  async function handleOAuthSignIn(provider: "github" | "google") {
+    setError("");
+    setMessage("");
+    setBusy(true);
+    const client = createSupabaseBrowserClient();
+    try {
+      const { error: authError } = await client.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`,
+        },
+      });
+      if (authError) throw authError;
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : `${provider === "github" ? "GitHub" : "Google"} sign in failed. Check your setup and try again.`
+      );
+      setBusy(false);
+    }
   }
 
   async function handleDemoSignIn() {

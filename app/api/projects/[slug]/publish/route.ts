@@ -3,6 +3,8 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { getProjectsCollection } from "@/lib/mongodb/collections";
 import { isMongoConfigured } from "@/lib/mongodb/client";
 import { isOriginAllowed } from "@/lib/security";
+import { broadcastRealtimeEvent } from "@/lib/realtime/events";
+import { invalidateCommunityCaches, invalidateFeedCaches } from "@/lib/server-cache";
 
 export async function POST(request: Request, context: { params: Promise<{ slug: string }> }) {
   if (!isOriginAllowed(request)) {
@@ -37,6 +39,22 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
       return NextResponse.json({ error: "Only a draft project can be published." }, { status: 409 });
     }
 
+    const duplicatePublished = await projects.findOne({
+      ownerId: user.id,
+      status: "published",
+      repositoryUrl: project.repositoryUrl,
+      slug: { $ne: slug },
+    });
+    if (duplicatePublished) {
+      return NextResponse.json(
+        {
+          error: "A project for this repository is already published.",
+          existingSlug: duplicatePublished.slug,
+        },
+        { status: 409 }
+      );
+    }
+
     const now = new Date().toISOString();
     const updated = await projects.findOneAndUpdate(
       { slug, ownerId: user.id, status: "draft" },
@@ -51,8 +69,17 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
       );
     }
 
+    const projectId = updated.id || updated._id;
+    invalidateFeedCaches();
+    invalidateCommunityCaches();
+    broadcastRealtimeEvent("feed", "project_published", {
+      projectId,
+      slug: updated.slug,
+      ownerId: user.id,
+    });
+
     return NextResponse.json(
-      { project: { id: updated.id || updated._id, slug: updated.slug, status: updated.status } },
+      { project: { id: projectId, slug: updated.slug, status: updated.status } },
       { status: 200, headers: { "Cache-Control": "private, no-store" } }
     );
   } catch {

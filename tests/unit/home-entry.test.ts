@@ -6,6 +6,7 @@ const { getAuthenticatedUser, redirect } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ getAuthenticatedUser }));
+vi.mock("@/lib/public-projects", () => ({ getPublicPublishedProjects: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/components/landing-page", () => ({ LandingPage: vi.fn(() => null) }));
 vi.mock("next/navigation", () => ({ redirect }));
 
@@ -15,14 +16,7 @@ import { LandingPage } from "@/components/landing-page";
 describe("public root entry", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sends an authenticated visitor to the dashboard", async () => {
-    getAuthenticatedUser.mockResolvedValue({ id: "member-1" });
-    await expect(HomePage()).rejects.toThrow("redirect:/dashboard");
-    expect(redirect).toHaveBeenCalledWith("/dashboard");
-  });
-
-  it("keeps the landing page public for guests", async () => {
-    getAuthenticatedUser.mockResolvedValue(null);
+  it("renders the landing page for all visitors", async () => {
     const result = await HomePage();
     expect(result.type).toBe(LandingPage);
   });

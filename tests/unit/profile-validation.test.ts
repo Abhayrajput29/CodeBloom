@@ -24,4 +24,30 @@ describe("profileUpdateSchema", () => {
   it("rejects fields that the server does not authorize editing", () => {
     expect(profileUpdateSchema.safeParse({ username: "valid_name", displayName: "Developer", bio: "", id: "forged" }).success).toBe(false);
   });
+
+  it("normalizes optional githubHandle, gender, role, location, websiteUrl, and skills", () => {
+    expect(
+      profileUpdateSchema.parse({
+        username: "abhay_dev",
+        displayName: "Abhay Singh",
+        bio: "Building tools",
+        githubHandle: "https://github.com/Abhayrajput29/",
+        gender: "male",
+        role: "Full-Stack Developer",
+        location: "India",
+        websiteUrl: "https://spendx-nine.vercel.app/",
+        skills: ["TypeScript", "Next.js"],
+      })
+    ).toEqual({
+      username: "abhay_dev",
+      displayName: "Abhay Singh",
+      bio: "Building tools",
+      githubHandle: "Abhayrajput29",
+      gender: "male",
+      role: "Full-Stack Developer",
+      location: "India",
+      websiteUrl: "https://spendx-nine.vercel.app/",
+      skills: ["TypeScript", "Next.js"],
+    });
+  });
 });

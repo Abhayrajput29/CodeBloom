@@ -148,8 +148,8 @@ export class BotanicalWorld {
         tier.width,
         tier.arch,
         tier.cup,
-        22,
-        14,
+        32,
+        20,
         0.18
       );
 
@@ -460,7 +460,7 @@ export class BotanicalWorld {
     tiers.forEach((t, tIdx) => {
       const mat = createPetalShaderMaterial(tIdx + 1, 5);
       this.materials.push(mat);
-      const geom = createPetalGeometry(t.length, t.width, 0.4, 0.22, 16, 10, 0.15);
+      const geom = createPetalGeometry(t.length, t.width, 0.4, 0.22, 24, 16, 0.15);
 
       for (let i = 0; i < t.count; i++) {
         const pivot = new THREE.Group();

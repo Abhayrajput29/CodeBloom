@@ -22,7 +22,6 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-```
 
 Keep changes focused, add or update tests when behavior changes, and update documentation when setup or user-visible behavior changes. CI verifies the checks on Linux, macOS, and Windows.
 

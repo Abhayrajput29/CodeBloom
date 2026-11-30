@@ -14,7 +14,14 @@ export interface EmailSendResult {
 }
 
 function getEmailSecret(): string {
-  return process.env.AUTH_SECRET || "codebloom-email-secret-key-32chars";
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret === "your-random-32-byte-base64-secret") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("AUTH_SECRET must be configured in production.");
+    }
+    return "codebloom-email-secret-key-32chars";
+  }
+  return secret;
 }
 
 /**
@@ -41,7 +48,9 @@ export function verifyPasswordResetToken(token: string): { valid: boolean; email
     const secret = getEmailSecret();
     const expectedSignature = crypto.createHmac("sha256", secret).update(encodedPayload).digest("base64url");
 
-    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) {
+    const sigBuf = Buffer.from(signature, "utf8");
+    const expectedBuf = Buffer.from(expectedSignature, "utf8");
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
       return { valid: false, error: "Invalid token signature." };
     }
 

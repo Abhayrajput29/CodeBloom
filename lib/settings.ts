@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { isMongoConfigured } from "@/lib/mongodb/client";
 import { getUserPreferencesCollection, getUsersCollection } from "@/lib/mongodb/collections";
 import { getClientIp } from "@/lib/security";
+import { invalidateAuthUserCache } from "@/lib/auth";
 
 export interface UserPreferences {
   emailOnVotes: boolean;
@@ -116,14 +117,18 @@ export async function changeUserPassword(
 
       const newHash = await bcrypt.hash(newPassword, 10);
       await users.updateOne(
-        { id: userId },
+        { $or: [{ id: userId }, { _id: userId }] },
         {
           $set: {
             passwordHash: newHash,
             updatedAt: new Date().toISOString(),
           },
+          $inc: { sessionVersion: 1 },
         }
       );
+      if (typeof invalidateAuthUserCache === "function") {
+        invalidateAuthUserCache(userId);
+      }
 
       return { success: true };
     } catch {
@@ -134,8 +139,26 @@ export async function changeUserPassword(
   return { success: true };
 }
 
+export async function revokeOtherUserSessions(userId: string): Promise<number> {
+  if (!isMongoConfigured() || userId === "demo-user-id") return 0;
+  try {
+    const users = await getUsersCollection();
+    const updated = await users.findOneAndUpdate(
+      { $or: [{ id: userId }, { _id: userId }] },
+      { $inc: { sessionVersion: 1 }, $set: { updatedAt: new Date().toISOString() } },
+      { returnDocument: "after" }
+    );
+    if (typeof invalidateAuthUserCache === "function") {
+      invalidateAuthUserCache(userId);
+    }
+    return updated?.sessionVersion ?? 1;
+  } catch {
+    return 0;
+  }
+}
+
 export function getUserSessions(request?: Request): ActiveSession[] {
-  let userAgent = "Desktop Browser (macOS)";
+  let userAgent = "Browser session";
   let ip = "127.0.0.1";
 
   if (request) {
@@ -143,30 +166,34 @@ export function getUserSessions(request?: Request): ActiveSession[] {
     ip = getClientIp(request);
   }
 
+  const osName = /Mac/i.test(userAgent)
+    ? "macOS"
+    : /Windows/i.test(userAgent)
+    ? "Windows"
+    : /iPhone|iPad|iOS/i.test(userAgent)
+    ? "iOS"
+    : /Android/i.test(userAgent)
+    ? "Android"
+    : /Linux/i.test(userAgent)
+    ? "Linux"
+    : "Web Client";
+
   const browserName = userAgent.includes("Chrome")
     ? "Chrome"
     : userAgent.includes("Firefox")
     ? "Firefox"
     : userAgent.includes("Safari")
     ? "Safari"
-    : "Desktop Browser";
+    : "HTTP Client";
 
   return [
     {
       id: "sess-current",
-      device: "MacBook Pro · macOS",
+      device: `${osName} · Current Device`,
       browser: `${browserName} (Current session)`,
       ip,
       current: true,
       lastActive: "Active right now",
-    },
-    {
-      id: "sess-mobile",
-      device: "iPhone 15 Pro · iOS 17",
-      browser: "Mobile Safari",
-      ip: "104.28.19.45",
-      current: false,
-      lastActive: "3 days ago",
     },
   ];
 }

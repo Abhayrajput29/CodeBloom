@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth-provider";
 import { CommunityProvider } from "@/components/community-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AnnouncerProvider } from "@/components/live-announcer";
+import { NavigationProgressBar } from "@/components/ui/fancy-progress-bar";
 import { getPublicSiteOrigin } from "@/lib/public-site";
 import "./globals.css";
 
@@ -35,6 +36,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <AuthProvider>
             <CommunityProvider>
               <AnnouncerProvider>
+                <Suspense fallback={null}>
+                  <NavigationProgressBar />
+                </Suspense>
                 <AppShell>{children}</AppShell>
               </AnnouncerProvider>
             </CommunityProvider>

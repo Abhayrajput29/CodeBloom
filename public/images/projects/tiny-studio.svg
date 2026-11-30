@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0A0A0C"/>
+  <radialGradient id="ts-glow" cx="45%" cy="45%" r="55%">
+    <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.28"/>
+    <stop offset="100%" stop-color="#0A0A0C" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="800" height="500" fill="url(#ts-glow)"/>
+  <!-- Design System Token Swatches & Grid -->
+  <rect x="105" y="90" width="130" height="130" rx="4" fill="#DC4405"/>
+  <rect x="255" y="90" width="130" height="130" rx="4" fill="#F59E0B"/>
+  <rect x="405" y="90" width="130" height="130" rx="4" fill="#EAE8E3"/>
+  <rect x="555" y="90" width="130" height="130" rx="4" fill="#1A1714" stroke="#FFFFFF" stroke-opacity="0.2"/>
+  <rect x="105" y="250" width="580" height="150" rx="4" fill="#141316" stroke="#FFFFFF" stroke-opacity="0.14"/>
+  <text x="140" y="325" fill="#EAE8E3" font-family="sans-serif" font-size="42" font-weight="600">Aa Bb Cc</text>
+  <rect x="140" y="352" width="240" height="8" rx="2" fill="#F59E0B" fill-opacity="0.7"/>
+  <rect x="420" y="285" width="220" height="36" rx="3" fill="#DC4405"/>
+  <rect x="420" y="335" width="220" height="36" rx="3" fill="#EAE8E3" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.2"/>
+</svg>

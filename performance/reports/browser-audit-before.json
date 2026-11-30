@@ -1,0 +1,242 @@
+{
+  "generatedAt": "2026-11-29T12:49:04.081Z",
+  "routes": [
+    {
+      "route": "/",
+      "wallLoadMs": 1605.27,
+      "ttfbMs": 46.5,
+      "domContentLoadedMs": 511.2,
+      "loadEventMs": 697.5,
+      "fcpMs": 544,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 812,
+      "apiCalls": 2,
+      "duplicateApis": [],
+      "failedRequests": []
+    },
+    {
+      "route": "/dashboard",
+      "wallLoadMs": 961.04,
+      "ttfbMs": 3.8,
+      "domContentLoadedMs": 30.5,
+      "loadEventMs": 51.5,
+      "fcpMs": 176,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 6339,
+      "apiCalls": 9,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/explore",
+      "wallLoadMs": 947.56,
+      "ttfbMs": 6,
+      "domContentLoadedMs": 29.3,
+      "loadEventMs": 39.9,
+      "fcpMs": 64,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 6353,
+      "apiCalls": 8,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/projects/stage-project-0-vu_0033",
+      "wallLoadMs": 960.34,
+      "ttfbMs": 12.4,
+      "domContentLoadedMs": 27.5,
+      "loadEventMs": 46.4,
+      "fcpMs": 60,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 340,
+      "apiCalls": 9,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/messages",
+      "wallLoadMs": 943.56,
+      "ttfbMs": 4.8,
+      "domContentLoadedMs": 27,
+      "loadEventMs": 36.7,
+      "fcpMs": 72,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 310,
+      "apiCalls": 11,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        },
+        {
+          "url": "/api/messages",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/notifications",
+      "wallLoadMs": 940.46,
+      "ttfbMs": 5.3,
+      "domContentLoadedMs": 24.4,
+      "loadEventMs": 33.7,
+      "fcpMs": 64,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 246,
+      "apiCalls": 9,
+      "duplicateApis": [
+        {
+          "url": "/api/notifications",
+          "count": 2
+        },
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/communities",
+      "wallLoadMs": 928.7,
+      "ttfbMs": 3.3,
+      "domContentLoadedMs": 14.7,
+      "loadEventMs": 22.1,
+      "fcpMs": 48,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 422,
+      "apiCalls": 10,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 4
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/settings",
+      "wallLoadMs": 930.64,
+      "ttfbMs": 4.2,
+      "domContentLoadedMs": 18.1,
+      "loadEventMs": 24.8,
+      "fcpMs": 52,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 312,
+      "apiCalls": 9,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    },
+    {
+      "route": "/publish",
+      "wallLoadMs": 933.73,
+      "ttfbMs": 4.9,
+      "domContentLoadedMs": 19.7,
+      "loadEventMs": 28.1,
+      "fcpMs": 48,
+      "lcpMs": null,
+      "cls": 0,
+      "horizontalOverflowPx": 0,
+      "domNodes": 275,
+      "apiCalls": 8,
+      "duplicateApis": [
+        {
+          "url": "/api/communities",
+          "count": 2
+        }
+      ],
+      "failedRequests": []
+    }
+  ],
+  "tabInteractionPaintMs": 31.3,
+  "jsHeapUsedMb": 28.26,
+  "responsive": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900,
+      "dashboardOverflowPx": 0,
+      "messagesOverflowPx": 0
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "height": 800,
+      "dashboardOverflowPx": 0,
+      "messagesOverflowPx": 0
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "height": 1024,
+      "dashboardOverflowPx": 0,
+      "messagesOverflowPx": 0
+    },
+    {
+      "name": "mobile",
+      "width": 375,
+      "height": 812,
+      "dashboardOverflowPx": 0,
+      "messagesOverflowPx": 0
+    }
+  ],
+  "slowMobile3gDashboard": {
+    "route": "/dashboard",
+    "wallLoadMs": 1105.69,
+    "ttfbMs": 151,
+    "domContentLoadedMs": 165.5,
+    "loadEventMs": 200.8,
+    "fcpMs": 196,
+    "lcpMs": null,
+    "cls": 0,
+    "horizontalOverflowPx": 0,
+    "domNodes": 6339,
+    "apiCalls": 7,
+    "duplicateApis": [
+      {
+        "url": "/api/communities",
+        "count": 2
+      }
+    ],
+    "failedRequests": []
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

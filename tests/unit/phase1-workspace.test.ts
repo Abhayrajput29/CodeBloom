@@ -8,8 +8,8 @@ const { getAuthenticatedUser } = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({ getAuthenticatedUser }));
 
 // Import libraries
-import { getUserNotifications, markNotificationsAsRead } from "@/lib/notifications";
-import { listCommunities, getCommunityBySlug, toggleCommunityMembership } from "@/lib/communities";
+import { addNotification, getUserNotifications, markNotificationsAsRead } from "@/lib/notifications";
+import { listCommunities, getCommunityBySlug } from "@/lib/communities";
 import { getUserConversations, getConversationMessages, sendChatMessage } from "@/lib/messages";
 import { getUserPreferences, updateUserPreferences, getUserSessions } from "@/lib/settings";
 
@@ -36,20 +36,26 @@ describe("Phase 1: Workspace Modules & Endpoints", () => {
   });
 
   describe("Notifications", () => {
-    it("returns initial seed notifications for a user", async () => {
+    it("returns empty notifications without fabricating fake seed data for a new user", async () => {
       const data = await getUserNotifications("user-notif-test");
-      expect(data.notifications.length).toBeGreaterThan(0);
-      expect(data.notifications[0]).toHaveProperty("type");
-      expect(data.notifications[0]).toHaveProperty("message");
+      expect(data.notifications).toEqual([]);
+      expect(data.unreadCount).toBe(0);
     });
 
-    it("marks single notification as read", async () => {
-      const data = await getUserNotifications("user-notif-test");
-      const unread = data.notifications.find((n) => !n.read);
-      if (unread) {
-        const result = await markNotificationsAsRead("user-notif-test", { notificationId: unread.id });
-        expect(result.success).toBe(true);
-      }
+    it("adds genuine notification and marks single notification as read", async () => {
+      const created = await addNotification("user-notif-single", {
+        type: "vote",
+        actorName: "Real Builder",
+        actorUsername: "realbuilder",
+        message: "upvoted your project SpendX.",
+        projectSlug: "spendx",
+        projectName: "SpendX",
+      });
+      const before = await getUserNotifications("user-notif-single");
+      expect(before.unreadCount).toBe(1);
+      const result = await markNotificationsAsRead("user-notif-single", { notificationId: created.id });
+      expect(result.success).toBe(true);
+      expect(result.unreadCount).toBe(0);
     });
 
     it("marks all notifications as read", async () => {
@@ -91,14 +97,9 @@ describe("Phase 1: Workspace Modules & Endpoints", () => {
       expect(comm?.name).toContain("Rust");
     });
 
-    it("toggles membership join and leave", async () => {
-      const joinRes = await toggleCommunityMembership("test-user-id", "ai-agents", true);
-      expect(joinRes.success).toBe(true);
-      expect(joinRes.joined).toBe(true);
-
-      const leaveRes = await toggleCommunityMembership("test-user-id", "ai-agents", false);
-      expect(leaveRes.success).toBe(true);
-      expect(leaveRes.joined).toBe(false);
+    it("does not fabricate fake member counts when no members exist", async () => {
+      const list = await listCommunities("test-user-id");
+      expect(list.every((c) => c.memberCount === 0 && c.joined === false)).toBe(true);
     });
 
     it("API route GET returns all communities", async () => {
@@ -109,52 +110,47 @@ describe("Phase 1: Workspace Modules & Endpoints", () => {
       expect(json.communities.length).toBeGreaterThanOrEqual(6);
     });
 
-    it("API route POST joins community", async () => {
+    it("API route POST requires configured database instead of writing fake in-memory memberships", async () => {
       const req = new Request("http://localhost:3000/api/communities", {
         method: "POST",
         headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ slug: "devtools", action: "join" }),
       });
       const res = await postCommunitiesRoute(req);
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.joined).toBe(true);
+      expect(res.status).toBe(400);
     });
   });
 
   describe("Direct Messages", () => {
-    it("returns conversations for user", async () => {
+    it("returns empty conversations without fabricating fake DM threads", async () => {
       const convs = await getUserConversations("test-user-id");
-      expect(convs.length).toBeGreaterThan(0);
+      expect(convs).toEqual([]);
     });
 
-    it("retrieves messages for conversation", async () => {
-      const convs = await getUserConversations("test-user-id");
-      const msgs = await getConversationMessages("test-user-id", convs[0].id);
-      expect(msgs.length).toBeGreaterThan(0);
+    it("returns empty messages when conversation does not exist", async () => {
+      const msgs = await getConversationMessages("test-user-id", "missing-conv");
+      expect(msgs).toEqual([]);
     });
 
-    it("sends new message and appends to thread", async () => {
-      const msg = await sendChatMessage(
-        "test-user-id",
-        { name: "Test Builder", username: "testbuilder" },
-        "amiracodes",
-        "Hello from automated unit test!"
-      );
-      expect(msg.body).toBe("Hello from automated unit test!");
-      expect(msg.isOwn).toBe(true);
+    it("rejects sending messages when messaging database is unavailable instead of faking delivery", async () => {
+      await expect(
+        sendChatMessage(
+          "test-user-id",
+          { name: "Test Builder", username: "testbuilder" },
+          "amiracodes",
+          "Hello from automated unit test!"
+        )
+      ).rejects.toThrow(/unavailable/i);
     });
 
-    it("API route POST sends message", async () => {
+    it("API route POST validates input and fails cleanly when DB is unavailable", async () => {
       const req = new Request("http://localhost:3000/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ recipient: "jordanb", text: "Nice work on the tokens!" }),
       });
       const res = await postMessagesRoute(req);
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.message.body).toBe("Nice work on the tokens!");
+      expect(res.status).toBe(500);
     });
   });
 

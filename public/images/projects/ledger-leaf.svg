@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0B0B0D"/>
+  <radialGradient id="ll-glow" cx="65%" cy="40%" r="55%">
+    <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.28"/>
+    <stop offset="100%" stop-color="#0B0B0D" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="800" height="500" fill="url(#ll-glow)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.05">
+    <path d="M0 125H800M0 250H800M0 375H800M200 0V500M400 0V500M600 0V500"/>
+  </g>
+  <!-- Bar & Area Ledger Chart -->
+  <rect x="120" y="290" width="44" height="120" rx="2" fill="#DC4405" fill-opacity="0.45"/>
+  <rect x="190" y="235" width="44" height="175" rx="2" fill="#DC4405" fill-opacity="0.65"/>
+  <rect x="260" y="260" width="44" height="150" rx="2" fill="#F59E0B" fill-opacity="0.55"/>
+  <rect x="330" y="185" width="44" height="225" rx="2" fill="#F59E0B" fill-opacity="0.8"/>
+  <rect x="400" y="215" width="44" height="195" rx="2" fill="#DC4405" fill-opacity="0.7"/>
+  <rect x="470" y="140" width="44" height="270" rx="2" fill="#F59E0B"/>
+  <rect x="540" y="165" width="44" height="245" rx="2" fill="#EAE8E3" fill-opacity="0.85"/>
+  <rect x="610" y="110" width="44" height="300" rx="2" fill="#F59E0B" fill-opacity="0.9"/>
+  <path d="M120 280 C220 210, 320 175, 420 190 C520 205, 580 115, 654 95" stroke="#EAE8E3" stroke-width="2.5" stroke-dasharray="6 6"/>
+</svg>

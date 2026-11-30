@@ -25,6 +25,20 @@ describe("landing story sound motifs", () => {
     expect(playChirp).not.toHaveBeenCalled();
   });
 
+  it("does not initialize chapter audio from a passive scroll transition", () => {
+    vi.useFakeTimers();
+    const playChirp = vi.spyOn(
+      sound as unknown as { playChirp: (frequency: number, duration: number, waveform: OscillatorType, gain: number) => void },
+      "playChirp",
+    );
+
+    sound.setEnabled(true);
+    sound.playStoryTransition(0);
+    vi.runAllTimers();
+
+    expect(playChirp).not.toHaveBeenCalled();
+  });
+
   it("plays a short, distinct procedural motif for each chapter when enabled", () => {
     vi.useFakeTimers();
     const playChirp = vi.spyOn(
@@ -32,6 +46,9 @@ describe("landing story sound motifs", () => {
       "playChirp",
     );
     sound.setEnabled(true);
+    const soundState = sound as unknown as { ctx: AudioContext | null };
+    const previousContext = soundState.ctx;
+    soundState.ctx = {} as AudioContext;
 
     const motifs = [
       [[587.33, 0.055, "sine", 0.045], [880, 0.055, "sine", 0.045]],
@@ -39,11 +56,15 @@ describe("landing story sound motifs", () => {
       [[523.25, 0.055, "sine", 0.045], [659.25, 0.055, "sine", 0.045], [783.99, 0.055, "sine", 0.045]],
     ] as const;
 
-    motifs.forEach((expected, chapterIndex) => {
-      sound.playStoryTransition(chapterIndex);
-      vi.runAllTimers();
-      expect(playChirp.mock.calls).toEqual(expected);
-      playChirp.mockClear();
-    });
+    try {
+      motifs.forEach((expected, chapterIndex) => {
+        sound.playStoryTransition(chapterIndex);
+        vi.runAllTimers();
+        expect(playChirp.mock.calls).toEqual(expected);
+        playChirp.mockClear();
+      });
+    } finally {
+      soundState.ctx = previousContext;
+    }
   });
 });

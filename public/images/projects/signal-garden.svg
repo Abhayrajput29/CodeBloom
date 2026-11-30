@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#0C0B0D"/>
+  <defs>
+    <radialGradient id="sg-glow" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#DC4405" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0C0B0D" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sg-glow)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <path d="M0 100H800M0 200H800M0 300H800M0 400H800M160 0V500M320 0V500M480 0V500M640 0V500"/>
+  </g>
+  <!-- Signal Pulse Waveform -->
+  <path d="M60 270 H210 L245 190 L285 335 L330 140 L375 350 L420 220 L460 270 H740" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60 270 H210 L245 190 L285 335 L330 140 L375 350 L420 220 L460 270 H740" stroke="#DC4405" stroke-width="10" stroke-opacity="0.22" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Grouped Event Nodes -->
+  <rect x="110" y="92" width="170" height="52" rx="4" fill="#161418" stroke="#F59E0B" stroke-opacity="0.4"/>
+  <circle cx="136" cy="118" r="6" fill="#DC4405"/>
+  <rect x="154" y="108" width="96" height="7" rx="2" fill="#EAE8E3" fill-opacity="0.8"/>
+  <rect x="154" y="122" width="64" height="5" rx="2" fill="#9CA3AF" fill-opacity="0.5"/>
+  <rect x="515" y="340" width="185" height="56" rx="4" fill="#161418" stroke="#FFFFFF" stroke-opacity="0.16"/>
+  <circle cx="542" cy="368" r="6" fill="#F59E0B"/>
+  <rect x="560" y="357" width="110" height="7" rx="2" fill="#EAE8E3" fill-opacity="0.8"/>
+  <rect x="560" y="372" width="76" height="5" rx="2" fill="#9CA3AF" fill-opacity="0.5"/>
+</svg>

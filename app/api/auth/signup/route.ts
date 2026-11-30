@@ -87,9 +87,8 @@ export async function POST(request: Request) {
       updatedAt: now,
     };
 
-    await users.insertOne(newUser);
-
     const token = await createSessionToken({ id: userId, email, username });
+    await users.insertOne(newUser);
     await setSessionCookie(token);
 
     return NextResponse.json(

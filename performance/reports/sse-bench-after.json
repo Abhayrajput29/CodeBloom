@@ -1,0 +1,52 @@
+{
+  "generatedAt": "2026-11-29T13:06:16.859Z",
+  "tiers": [
+    {
+      "concurrentStreams": 50,
+      "failedConnections": 0,
+      "connectP95Ms": 44.19,
+      "messageDeliveryLatencyMs": 16.32,
+      "duplicateEvents": 0,
+      "leakedToWrongUser": 0,
+      "cpuPct": 7.1,
+      "rssMb": 156.6
+    },
+    {
+      "concurrentStreams": 250,
+      "failedConnections": 0,
+      "connectP95Ms": 113.15,
+      "messageDeliveryLatencyMs": 5.56,
+      "duplicateEvents": 0,
+      "leakedToWrongUser": 0,
+      "cpuPct": 37.2,
+      "rssMb": 197.9
+    },
+    {
+      "concurrentStreams": 500,
+      "failedConnections": 0,
+      "connectP95Ms": 83.93,
+      "messageDeliveryLatencyMs": 5.32,
+      "duplicateEvents": 0,
+      "leakedToWrongUser": 0,
+      "cpuPct": 44,
+      "rssMb": 243.4
+    },
+    {
+      "concurrentStreams": 1000,
+      "failedConnections": 0,
+      "connectP95Ms": 98.81,
+      "messageDeliveryLatencyMs": 4.35,
+      "duplicateEvents": 0,
+      "leakedToWrongUser": 0,
+      "cpuPct": 37.3,
+      "rssMb": 292.3
+    }
+  ],
+  "reconnectCatchupDelivered": true,
+  "unauthorizedPrivateChannelStatus": 403,
+  "maxListenerWarningsInServerLog": 0,
+  "afterCleanupSys": {
+    "cpuPct": 6.1,
+    "rssMb": 297.7
+  }
+}

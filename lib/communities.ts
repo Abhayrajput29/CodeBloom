@@ -1,6 +1,11 @@
 import { isMongoConfigured } from "@/lib/mongodb/client";
-import { getCommunityMembersCollection } from "@/lib/mongodb/collections";
-import { projects } from "@/lib/demo-data";
+import { getCommunityMembersCollection, getProjectsCollection } from "@/lib/mongodb/collections";
+import {
+  DEFAULT_TTL_COMMUNITIES_MS,
+  getCachedValue,
+  invalidateCommunityCaches,
+  setCachedValue,
+} from "@/lib/server-cache";
 
 export interface CommunityDefinition {
   slug: string;
@@ -9,7 +14,6 @@ export interface CommunityDefinition {
   description: string;
   iconName: "Flame" | "Code" | "Cpu" | "Palette" | "Bot" | "Terminal" | "Globe" | "Sparkles";
   tags: string[];
-  baseMembers: number;
 }
 
 export interface CommunityItem extends CommunityDefinition {
@@ -26,7 +30,6 @@ export const COMMUNITIES: CommunityDefinition[] = [
     description: "Projects shared in the open, with room for developers to learn, contribute, and build upon what came before.",
     iconName: "Globe",
     tags: ["open source", "typescript", "react", "next.js"],
-    baseMembers: 1420,
   },
   {
     slug: "indie-makers",
@@ -34,8 +37,7 @@ export const COMMUNITIES: CommunityDefinition[] = [
     tagline: "Solo builders crafting focused products.",
     description: "Small teams and solo developers turning thoughtful ideas into sustainable, elegant software.",
     iconName: "Sparkles",
-    tags: ["developer tools", "community", "productivity"],
-    baseMembers: 980,
+    tags: ["developer tools", "community", "productivity", "javascript"],
   },
   {
     slug: "design-systems",
@@ -43,8 +45,7 @@ export const COMMUNITIES: CommunityDefinition[] = [
     tagline: "Tokens, micro-interactions, and aesthetics.",
     description: "The components, tokens, and tactile details that make modern interfaces feel considered and delightful.",
     iconName: "Palette",
-    tags: ["design systems", "css", "animation", "ui"],
-    baseMembers: 1150,
+    tags: ["design systems", "css", "html", "animation", "ui"],
   },
   {
     slug: "rust-systems",
@@ -53,7 +54,6 @@ export const COMMUNITIES: CommunityDefinition[] = [
     description: "Memory safety, blazing-fast CLIs, concurrency, and low-level engineering for the modern web.",
     iconName: "Cpu",
     tags: ["rust", "cli", "systems", "webassembly"],
-    baseMembers: 840,
   },
   {
     slug: "ai-agents",
@@ -62,7 +62,6 @@ export const COMMUNITIES: CommunityDefinition[] = [
     description: "Builders developing local LLM integrations, autonomous developer agents, and multimodal tools.",
     iconName: "Bot",
     tags: ["ai", "agents", "machine learning", "python"],
-    baseMembers: 1640,
   },
   {
     slug: "devtools",
@@ -71,50 +70,87 @@ export const COMMUNITIES: CommunityDefinition[] = [
     description: "Everything that makes shipping software faster, calmer, and more intuitive for engineering teams.",
     iconName: "Terminal",
     tags: ["developer tools", "cli", "devtools", "typescript"],
-    baseMembers: 1290,
   },
 ];
 
-// In-memory membership cache for development or when Mongo is not configured
-const memoryMemberships = new Map<string, Set<string>>(); // userId -> Set of slugs
+export async function getUserJoinedCommunities(userId?: string): Promise<Set<string>> {
+  if (!userId || !isMongoConfigured()) return new Set();
 
-// Default demo memberships
-function getDemoJoinedSlugs(): Set<string> {
-  return new Set(["open-source", "design-systems"]);
+  try {
+    const collection = await getCommunityMembersCollection();
+    const docs = await collection.find({ userId }, { projection: { communitySlug: 1 } }).toArray();
+    return new Set(docs.map((d) => d.communitySlug));
+  } catch {
+    return new Set();
+  }
 }
 
-export async function getUserJoinedCommunities(userId?: string): Promise<Set<string>> {
-  if (!userId) return new Set();
-
-  if (isMongoConfigured()) {
-    try {
-      const collection = await getCommunityMembersCollection();
-      const docs = await collection.find({ userId }).toArray();
-      return new Set(docs.map((d) => d.communitySlug));
-    } catch {
-      // Fall through to memory
-    }
+async function getCommunityAggregateCounts(): Promise<{
+  memberCounts: Map<string, number>;
+  projectTagsList: string[][];
+}> {
+  if (!isMongoConfigured()) {
+    return { memberCounts: new Map(), projectTagsList: [] };
   }
 
-  if (!memoryMemberships.has(userId)) {
-    memoryMemberships.set(userId, getDemoJoinedSlugs());
+  const cached = getCachedValue<{
+    memberCounts: Array<[string, number]>;
+    projectTagsList: string[][];
+  }>("communities:counts");
+  if (cached) {
+    return {
+      memberCounts: new Map(cached.memberCounts),
+      projectTagsList: cached.projectTagsList,
+    };
   }
-  return memoryMemberships.get(userId) || new Set();
+
+  try {
+    const [membersCollection, projectsCollection] = await Promise.all([
+      getCommunityMembersCollection(),
+      getProjectsCollection(),
+    ]);
+
+    const [memberGroups, publishedProjects] = await Promise.all([
+      membersCollection
+        .aggregate<{ _id: string; count: number }>([
+          { $group: { _id: "$communitySlug", count: { $sum: 1 } } },
+        ])
+        .toArray(),
+      projectsCollection
+        .find({ visibility: "public", status: "published" }, { projection: { tags: 1 } })
+        .limit(500)
+        .toArray(),
+    ]);
+
+    const memberCounts = new Map(memberGroups.map((g) => [g._id, g.count]));
+    const projectTagsList = publishedProjects.map((p) => (p.tags || []).map((t) => t.toLowerCase()));
+    setCachedValue(
+      "communities:counts",
+      { memberCounts: [...memberCounts.entries()], projectTagsList },
+      DEFAULT_TTL_COMMUNITIES_MS
+    );
+    return { memberCounts, projectTagsList };
+  } catch {
+    return { memberCounts: new Map(), projectTagsList: [] };
+  }
 }
 
 export async function listCommunities(userId?: string): Promise<CommunityItem[]> {
-  const joinedSlugs = await getUserJoinedCommunities(userId);
+  const [joinedSlugs, counts] = await Promise.all([
+    getUserJoinedCommunities(userId),
+    getCommunityAggregateCounts(),
+  ]);
 
   return COMMUNITIES.map((c) => {
     const isJoined = joinedSlugs.has(c.slug);
-    const relatedProjects = projects.filter((p) =>
-      p.tags.some((tag) => c.tags.includes(tag.toLowerCase()))
-    );
+    const projectCount = counts.projectTagsList.filter((tags) =>
+      tags.some((tag) => c.tags.includes(tag))
+    ).length;
 
     return {
       ...c,
-      memberCount: c.baseMembers + (isJoined ? 1 : 0),
-      projectCount: Math.max(relatedProjects.length, 3),
+      memberCount: counts.memberCounts.get(c.slug) ?? 0,
+      projectCount,
       joined: isJoined,
     };
   });
@@ -127,16 +163,20 @@ export async function getCommunityBySlug(slug: string, userId?: string): Promise
 
   if (!definition) return null;
 
-  const joinedSlugs = await getUserJoinedCommunities(userId);
+  const [joinedSlugs, counts] = await Promise.all([
+    getUserJoinedCommunities(userId),
+    getCommunityAggregateCounts(),
+  ]);
+
   const isJoined = joinedSlugs.has(definition.slug);
-  const relatedProjects = projects.filter((p) =>
-    p.tags.some((tag) => definition.tags.includes(tag.toLowerCase()))
-  );
+  const projectCount = counts.projectTagsList.filter((tags) =>
+    tags.some((tag) => definition.tags.includes(tag))
+  ).length;
 
   return {
     ...definition,
-    memberCount: definition.baseMembers + (isJoined ? 1 : 0),
-    projectCount: Math.max(relatedProjects.length, 3),
+    memberCount: counts.memberCounts.get(definition.slug) ?? 0,
+    projectCount,
     joined: isJoined,
   };
 }
@@ -151,50 +191,33 @@ export async function toggleCommunityMembership(
     throw new Error("Community not found");
   }
 
-  if (isMongoConfigured()) {
-    try {
-      const collection = await getCommunityMembersCollection();
-      if (join) {
-        await collection.updateOne(
-          { userId, communitySlug: community.slug },
-          {
-            $set: {
-              userId,
-              communitySlug: community.slug,
-              joinedAt: new Date().toISOString(),
-            },
-            $setOnInsert: { _id: `${userId}_${community.slug}` },
-          },
-          { upsert: true }
-        );
-      } else {
-        await collection.deleteOne({ userId, communitySlug: community.slug });
-      }
-      return {
-        success: true,
-        joined: join,
-        memberCount: community.baseMembers + (join ? 1 : 0),
-      };
-    } catch {
-      // Fall through to memory
-    }
+  if (!isMongoConfigured()) {
+    throw new Error("Community database is unavailable.");
   }
 
-  if (!memoryMemberships.has(userId)) {
-    memoryMemberships.set(userId, getDemoJoinedSlugs());
-  }
-
-  const set = memoryMemberships.get(userId)!;
+  const collection = await getCommunityMembersCollection();
   if (join) {
-    set.add(community.slug);
+    await collection.updateOne(
+      { userId, communitySlug: community.slug },
+      {
+        $set: {
+          userId,
+          communitySlug: community.slug,
+          joinedAt: new Date().toISOString(),
+        },
+        $setOnInsert: { _id: `${userId}_${community.slug}` },
+      },
+      { upsert: true }
+    );
   } else {
-    set.delete(community.slug);
+    await collection.deleteOne({ userId, communitySlug: community.slug });
   }
 
+  invalidateCommunityCaches();
+  const memberCount = await collection.countDocuments({ communitySlug: community.slug });
   return {
     success: true,
     joined: join,
-    memberCount: community.baseMembers + (join ? 1 : 0),
+    memberCount,
   };
 }
-

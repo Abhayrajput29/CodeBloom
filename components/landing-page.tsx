@@ -1,35 +1,65 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useCallback } from "react";
 import { useTheme } from "@/components/theme-provider";
 import { useAuth } from "@/components/auth-provider";
 import { AuthGateDialog } from "@/components/auth-gate-dialog";
 import { AuthGlassDialog, type AuthDialogMode } from "@/components/auth-glass-dialog";
-import { ProjectArtwork } from "@/components/project-artwork";
 import dynamic from "next/dynamic";
 import { LandingDiscovery } from "@/components/landing-discovery";
 import { LandingScrollStory } from "@/components/landing-scroll-story";
 import { LandingHeroInteractive } from "@/components/landing-hero-interactive";
 import { CodeBloomLogo } from "@/components/code-bloom-logo";
-import { projects as demoProjects, type Project } from "@/lib/demo-data";
+import { PixelWordmark } from "@/components/pixel-wordmark";
+import GlitchText from "@/components/ui/glitch-text";
+import { ContinuousTabs } from "@/components/ui/continuous-tabs";
+import { ExpandableProjectCard } from "@/components/expandable-project-card";
+import { useRealtime } from "@/components/use-realtime";
+import type { LiveProject } from "@/lib/live-feed";
 import { sound } from "@/components/landing-sound";
 import { tactile } from "@/components/tactile-haptics";
 
-const FlowerScene = dynamic(
-  () => import("@/components/flower-3d/flower-scene").then((mod) => mod.FlowerScene),
+const ThermalGridScene = dynamic(
+  () => import("@/components/thermal-grid-bg/thermal-grid-scene").then((mod) => mod.ThermalGridScene),
   {
     ssr: false,
-    loading: () => <div className="flower-scene-placeholder" aria-hidden="true" />,
+    loading: () => <div className="cb-thermal-placeholder" aria-hidden="true" />,
   }
 );
 
-const previewTopics = [...new Set(demoProjects.flatMap((project) => project.tags))];
 const storyHapticPatterns: VibratePattern[] = [[12], [9, 34, 9], [7, 22, 12, 22, 18]];
 
-export function LandingPage() {
+export function LandingPage({ liveProjects = [] }: { liveProjects?: LiveProject[] }) {
+  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
+  const [liveOverrides, setLiveOverrides] = useState<LiveProject[] | null>(null);
+  const projectsList = liveOverrides ?? liveProjects;
+
+  useRealtime("feed", (eventType, data) => {
+    if (eventType === "vote" && typeof data.projectId === "string" && typeof data.score === "number") {
+      setLiveOverrides((prev) =>
+        (prev ?? liveProjects).map((p) =>
+          p.id === data.projectId ? { ...p, votes: data.score as number, score: data.score as number } : p
+        )
+      );
+      return;
+    }
+    if (eventType === "project_published" || eventType === "profile_updated") {
+      void fetch("/api/projects", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body) => {
+          if (Array.isArray(body?.projects)) {
+            setLiveOverrides(body.projects);
+          }
+        })
+        .catch(() => {});
+    }
+  });
+
+  const activeTopics = [...new Set(projectsList.flatMap((project) => project.tags))];
 
   // Sound is enabled by default with interactive audio controls
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -77,8 +107,18 @@ export function LandingPage() {
   const [formTask, setFormTask] = useState("");
   const [formSubmitted, setFormSubmitted] = useState(false);
 
-  // Dynamic header blur when scrolled
+  // Dynamic header blur when scrolled + mobile nav state
   const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileNavOpen]);
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 30);
@@ -154,7 +194,7 @@ export function LandingPage() {
 
   function handleProtectedAction(actionName: string, destination: string) {
     if (user) {
-      window.location.href = destination;
+      router.push(destination);
     } else {
       setGateAction(actionName);
       setGateReturnTo(destination);
@@ -188,8 +228,8 @@ export function LandingPage() {
   }
 
   return (
-    <div className="hw-root" onClickCapture={handleTactileClick}>
-      <FlowerScene />
+    <div className="hw-root cb-thermal-theme" onClickCapture={handleTactileClick}>
+      <ThermalGridScene />
       <a className="skip-link" href="#content">Skip to content</a>
       {/* SVG Icon Symbols matching helloworlddsgn.com */}
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
@@ -208,17 +248,98 @@ export function LandingPage() {
       {/* 2. TOP CHROME NAVIGATION                                     */}
       {/* ============================================================ */}
       <header className={`top ${isScrolled ? "is-scrolled" : ""}`}>
-        <CodeBloomLogo />
+        <CodeBloomLogo variant="retreats" />
 
-        <div className="top-actions">
-          {/* Sound toggle */}
+        <div className="cb-thermal-nav">
+          <ContinuousTabs
+            defaultActiveId="features"
+            tabs={[
+              { id: "features", label: "Features", href: "#about" },
+              { id: "projects", label: "Projects", href: "#work" },
+              { id: "topics", label: "Topics", href: "#trails" },
+              { id: "faqs", label: "FAQs", href: "#discovery-faq-title" },
+              {
+                id: "sound",
+                label: soundEnabled ? "Sound On" : "Sound Off",
+                ariaPressed: soundEnabled,
+                ariaLabel: soundEnabled
+                  ? "Turn landing and story sounds off"
+                  : "Turn landing and story sounds on",
+                onClick: toggleAudio,
+                render: () => (
+                  <>
+                    <span className="snd-bars" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
+                  </>
+                ),
+              },
+              {
+                id: "theme",
+                label: theme === "dark" ? "Light" : "Dark",
+                ariaLabel: `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
+                onClick: () => {
+                  sound.playThemeSwitch(theme !== "dark");
+                  toggleTheme();
+                },
+              },
+            ]}
+          />
+        </div>
+
+        <div className="cb-thermal-nav-right">
+          {user ? (
+            <Link href="/dashboard" className="cb-thermal-login-btn">
+              Dashboard
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              aria-label="Sign in"
+              className="cb-thermal-login-btn"
+              onClick={(e) => {
+                e.preventDefault();
+                setAuthModalMode("login");
+                setAuthModalOpen(true);
+              }}
+            >
+              Login
+            </Link>
+          )}
           <button
-            className="snd"
-            id="snd"
             type="button"
+            className="cb-thermal-mobile-toggle"
+            aria-expanded={mobileNavOpen}
+            aria-controls="cb-thermal-mobile-menu"
+            aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+          >
+            <span aria-hidden="true">{mobileNavOpen ? "✕" : "☰"}</span>
+          </button>
+        </div>
+      </header>
+
+      {mobileNavOpen && (
+        <nav
+          id="cb-thermal-mobile-menu"
+          className="cb-thermal-mobile-drawer"
+          aria-label="Mobile navigation"
+        >
+          <a href="#about" onClick={() => setMobileNavOpen(false)}>Features</a>
+          <a href="#work" onClick={() => setMobileNavOpen(false)}>Projects</a>
+          <a href="#trails" onClick={() => setMobileNavOpen(false)}>Topics</a>
+          <a href="#discovery-faq-title" onClick={() => setMobileNavOpen(false)}>FAQs</a>
+          <button
+            type="button"
+            className="cb-thermal-nav-sound"
             aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? "Turn landing and story sounds off" : "Turn landing and story sounds on"}
-            onClick={toggleAudio}
+            onClick={() => {
+              toggleAudio();
+            }}
           >
             <span className="snd-bars" aria-hidden="true">
               <i />
@@ -226,52 +347,33 @@ export function LandingPage() {
               <i />
               <i />
             </span>
-            <span className="snd-t">sound</span>
+            <span>{soundEnabled ? "Sound On" : "Sound Off"}</span>
           </button>
-
-          {/* Theme toggle */}
           <button
-            className="snd"
             type="button"
+            className="cb-thermal-nav-theme"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             onClick={() => {
               sound.playThemeSwitch(theme !== "dark");
               toggleTheme();
+              setMobileNavOpen(false);
             }}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
           >
-            {theme === "dark" ? "LIGHT" : "DARK"}
+            <span>{theme === "dark" ? "Light theme" : "Dark theme"}</span>
           </button>
+        </nav>
+      )}
 
-          {/* Authentication Links -> Opens Glassmorphic Auth Dialog directly on Landing Page */}
-          <Link href="#trails" className="top-auth-btn btn-text top-explore-link">
-            Explore
-          </Link>
-          <Link
-            href="/login"
-            className="top-auth-btn btn-text"
-            onClick={(e) => {
-              e.preventDefault();
-              setAuthModalMode("login");
-              setAuthModalOpen(true);
-            }}
-          >
-            <span>Sign in</span>
-          </Link>
-          <Link
-            href="/signup"
-            className="top-auth-btn btn-solid"
-            onClick={(e) => {
-              e.preventDefault();
-              setAuthModalMode("signup");
-              setAuthModalOpen(true);
-            }}
-          >
-            <span>Create account</span>
-          </Link>
-        </div>
-      </header>
-
-      <LandingHeroInteractive />
+      <LandingHeroInteractive
+        onStartJourney={() => {
+          if (user) {
+            router.push("/dashboard");
+          } else {
+            setAuthModalMode("signup");
+            setAuthModalOpen(true);
+          }
+        }}
+      />
       {/* ============================================================ */}
       {/* 3. RETRO INTRO / STORY MONITOR STAGE                         */}
       {/* ============================================================ */}
@@ -279,7 +381,13 @@ export function LandingPage() {
         <div className="screen-card">
           <p className="screen-prompt">{"// INITIALIZE CODEBLOOM PROTOCOL"}</p>
           <h1 className="screen-title">
-            Every great project starts with an idea.<span className="caret">_</span>
+            <GlitchText
+              text="Every great project starts with an idea."
+              suffix={<span className="caret">_</span>}
+              trigger="idle"
+              intensity="medium"
+              accent="#dc4405"
+            />
           </h1>
           <p className="screen-sub">
             Welcome to <strong>CodeBloom</strong> — where developers turn ideas into something bigger, together.
@@ -319,30 +427,30 @@ export function LandingPage() {
         <LandingScrollStory onChapterChange={handleStoryChapterChange} />
 
         {/* ========================================================== */}
-        {/* SECTION (02) HONEST PREVIEW INVENTORY                      */}
+        {/* SECTION (02) LIVE PLATFORM INVENTORY                       */}
         {/* ========================================================== */}
         <section className="sw-numbers" id="numbers" aria-labelledby="nums-title">
           <div className="nums-stage">
             <div className="nums-track">
               <div className="nums-intro">
                 <p className="sw-label">
-                  <span>(02)</span> Inside this preview
+                  <span>(02)</span> Live in the garden
                 </p>
                 <h2 className="nums-title" id="nums-title">
                   Start<br />exploring.
                 </h2>
-                <p className="nums-disclosure">Illustrative sample content, not live community totals.</p>
+                <p className="nums-disclosure">Genuine published project and topic totals synced from MongoDB.</p>
               </div>
 
               <div className="num">
                 <span className="num-i">01</span>
-                <b>{demoProjects.length}</b>
-                <span className="num-l">sample projects</span>
+                <b>{projectsList.length}</b>
+                <span className="num-l">published {projectsList.length === 1 ? "project" : "projects"}</span>
               </div>
               <div className="num">
                 <span className="num-i">02</span>
-                <b>{previewTopics.length}</b>
-                <span className="num-l">preview topics</span>
+                <b>{activeTopics.length}</b>
+                <span className="num-l">active {activeTopics.length === 1 ? "topic" : "topics"}</span>
               </div>
             </div>
           </div>
@@ -360,7 +468,7 @@ export function LandingPage() {
               <h2 className="works-title" id="work-title">
                 Ideas worth building.
               </h2>
-              <p className="works-sub">Illustrative project stories · sample data, not a live feed</p>
+              <p className="works-sub">Genuine open-source builds published by developers on CodeBloom</p>
               <Link className="btn works-btn" href="/explore">
                 <span>Explore all projects</span>
                 <svg className="ico" aria-hidden="true">
@@ -369,66 +477,30 @@ export function LandingPage() {
               </Link>
             </header>
 
-            {/* Showcase Cards Grid */}
-            <div className="works-grid">
-              {demoProjects.slice(0, 6).map((project: Project) => (
-                <article key={project.slug} className="works-card">
-                  <Link
-                    href={`/projects/${project.slug}`}
-                    className="works-card-art"
-                    aria-label={`Explore ${project.name}`}
-                  >
-                    <ProjectArtwork project={project} />
-                  </Link>
-
-                  <div className="works-card-body">
-                    <div className="works-card-meta">
-                      <span>{project.status}</span>
-                      <span>by {project.author}</span>
-                    </div>
-
-                    <h3 className="works-card-title">
-                      <Link href={`/projects/${project.slug}`}>
-                        {project.name}
-                      </Link>
-                    </h3>
-
-                    <p className="works-card-desc">{project.description}</p>
-
-                    <div className="works-card-tags">
-                      {project.tags.map((tag) => (
-                        <span key={tag} className="works-card-tag">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="works-card-actions">
-                      <span style={{ fontSize: "12px", opacity: 0.8 }}>
-                        {project.votes} preview appreciations
-                      </span>
-
-                      <button
-                        type="button"
-                        className="works-card-btn"
-                        onClick={() =>
-                          handleProtectedAction(`contribute to ${project.name}`, `/projects/${project.slug}`)
-                        }
-                      >
-                        <span>Contribute</span>
-                        <svg className="ico" aria-hidden="true">
-                          <use href="#i-right" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+            {/* Architectural Split-Rail Bento Grid with Expandable Project Cards */}
+            <div className="cb-bento-works">
+              {projectsList.length > 0 ? (
+                projectsList.slice(0, 7).map((project: LiveProject, index: number) => (
+                  <ExpandableProjectCard
+                    key={project.slug}
+                    project={project}
+                    index={index}
+                    imageSrc={project.media?.[0]?.url}
+                    onContribute={(p) =>
+                      handleProtectedAction(`contribute to ${p.name}`, `/projects/${p.slug}`)
+                    }
+                  />
+                ))
+              ) : (
+                <div className="cb-work-card" style={{ padding: "32px", textAlign: "center" }}>
+                  <p style={{ margin: 0, opacity: 0.85 }}>No published projects yet. Sign in to publish the first project in the garden.</p>
+                </div>
+              )}
             </div>
           </div>
         </section>
 
-        <LandingDiscovery />
+        <LandingDiscovery liveProjects={projectsList} />
 
         {/* ========================================================== */}
         {/* SECTION (05) JOIN THE COMMUNITY / CONTACT                  */}
@@ -477,7 +549,7 @@ export function LandingPage() {
               <Link className="sw-grid" href="/explore">
                 <span className="sw-label">03</span>
                 <b>Explore</b>
-                <span className="sw-note">sample project previews</span>
+                <span className="sw-note">browse published builds</span>
                 <svg className="ico" aria-hidden="true">
                   <use href="#i-ne" />
                 </svg>
@@ -495,7 +567,7 @@ export function LandingPage() {
               >
                 <span className="sw-label">04</span>
                 <b>Create account</b>
-                <span className="sw-note">join the garden</span>
+                <span className="sw-note">join the community</span>
                 <svg className="ico" aria-hidden="true">
                   <use href="#i-ne" />
                 </svg>
@@ -576,9 +648,7 @@ export function LandingPage() {
             </button>
           </div>
 
-          <p className="sw-word" aria-hidden="true">
-            code_bloom
-          </p>
+          <PixelWordmark />
         </footer>
       </div>
 

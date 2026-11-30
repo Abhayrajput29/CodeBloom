@@ -54,6 +54,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
   const value = useMemo(
@@ -69,6 +70,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           memoryPreference = next;
         }
         document.documentElement.dataset.theme = next;
+        document.documentElement.classList.toggle("dark", next === "dark");
         announceThemeChange();
       },
     }),

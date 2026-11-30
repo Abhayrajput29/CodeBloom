@@ -37,7 +37,10 @@ export async function GET(request: Request) {
     const startTime = Date.now();
     try {
       const db = await getMongoDb();
-      await db.command({ ping: 1 });
+      await Promise.race([
+        db.command({ ping: 1 }, { timeoutMS: 2500 }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("DB health ping timeout")), 2500)),
+      ]);
       status.services.database.connected = true;
       status.services.database.latencyMs = Date.now() - startTime;
 
